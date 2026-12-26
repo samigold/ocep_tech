@@ -133,11 +133,10 @@
 			"View product" => "Lihat produk",
 			"New products" => "Produk baru",
 			"Products" => "Produk",
+			"Remove one" => "Kurangi satu",
+			"Add one" => "Tambah satu",
 			"Clear search" => "Hapus pencarian",
 			"Sale" => "Diskon",
-			"Added" => "Ditambahkan",
-			"Previous" => "Sebelumnya",
-			"Next" => "Berikutnya",
 			"to view it" => "untuk melihatnya",
 		);
 		

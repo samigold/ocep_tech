@@ -689,22 +689,21 @@ if($websitetitle == ""){
 						?>
 						<section class="hero<?php if(count($sidetiles) == 0) echo " hero-wide" ?>" aria-label="<?php echo uilang("New products") ?>">
 							<div class="tile heroslider">
+								<div class="ring" aria-hidden="true">
+									<svg viewBox="0 0 200 200"><circle class="ringglow" cx="100" cy="100" r="99" pathLength="100"/><circle class="ringline" cx="100" cy="100" r="99" pathLength="100"/></svg>
+								</div>
 								<div id="firstthree">
 									<?php
-									foreach($slides as $n => $row){
-										$posturl = $baseurl . "?post=" . urlencode($row["postid"]);
+									foreach($slides as $row){
 										?>
 										<div>
 											<article class="slide">
 												<div class="slidetext">
 													<span class="tag"><?php echo esc(showCatName($row["catid"])) ?></span>
 													<h2><?php echo esc($row["title"]) ?></h2>
-													<div class="slidedetail">
-														<?php if(count($slides) > 1){ ?><span class="slidenumber" aria-hidden="true"><?php echo sprintf("%02d", $n + 1) ?></span><?php } ?>
-														<p><?php echo esc(summary($row["content"], 130)) ?></p>
-													</div>
+													<p><?php echo esc(summary($row["content"], 110)) ?></p>
 													<div class="slideprice"><?php echo pricehtml($row) ?></div>
-													<a class="cta" href="<?php echo $posturl ?>"><?php echo uilang("View product") ?><span><?php echo $arrowicon ?></span></a>
+													<a class="cta" href="<?php echo $baseurl ?>?post=<?php echo urlencode($row["postid"]) ?>"><?php echo uilang("View product") ?><span><?php echo $arrowicon ?></span></a>
 												</div>
 												<div class="slidephoto"><img src="<?php echo $baseurl . esc(productimage($row)) ?>" alt=""></div>
 											</article>
@@ -713,6 +712,14 @@ if($websitetitle == ""){
 									}
 									?>
 								</div>
+								<?php if(count($slides) > 1){ ?>
+								<div class="stops" data-count="<?php echo count($slides) ?>">
+									<?php foreach($slides as $n => $row){ ?>
+									<button type="button" class="stop" aria-label="<?php echo esc($row["title"]) ?>" aria-current="<?php echo $n == 0 ? "true" : "false" ?>" onclick="$('#firstthree').slick('slickGoTo', <?php echo $n ?>)"></button>
+									<?php } ?>
+									<span class="knob" aria-hidden="true">01</span>
+								</div>
+								<?php } ?>
 							</div>
 							<?php if(count($sidetiles) > 0){ ?>
 							<div class="sidetiles">
@@ -751,33 +758,43 @@ if($websitetitle == ""){
 				<section class="products" aria-label="<?php echo uilang("Products") ?>">
 					<?php
 					$productindex = 0;
+					$sincewide = 1;
 					$result = mysqli_query($connection, "SELECT * FROM $tableposts ORDER BY id DESC");
 					while($result && $row = mysqli_fetch_assoc($result)){
 						$posturl = $baseurl . "?post=" . urlencode($row["postid"]);
-						$saleprice = $row["discountprice"] != 0 ? $row["discountprice"] : $row["normalprice"];
+						$onsale = $row["discountprice"] != 0;
+						$saleprice = $onsale ? $row["discountprice"] : $row["normalprice"];
+						
+						//Discounted products get a double-width card, at most one in every five and never first, where it would repeat the hero
+						$wide = $onsale && $sincewide >= 4;
+						$sincewide = $wide ? 0 : $sincewide + 1;
 						?>
-						<article class="filmblock">
+						<article class="filmblock<?php if($wide) echo " wide" ?>">
 							<div class="categoryname" style="display: none;"><?php echo esc(showCatName($row["catid"])) ?></div>
 							<div class="realproducttitle" style="display: none;"><?php echo esc($row["title"]) ?></div>
+							<div class="searchtext" style="display: none;"><?php echo esc(strip_tags($row["content"])) ?></div>
 							<div class="prodimage" style="display: none;"><?php echo esc(productimage($row)) ?></div>
 							<span style="display: none;" class="thiscurrentprice"><?php echo $saleprice ?></span>
 							
 							<a class="cardphoto" href="<?php echo $posturl ?>" tabindex="-1" aria-hidden="true">
 								<img class="<?php echo $thumbnailmode == "1" ? "stretched" : "" ?>" src="<?php echo $baseurl . esc(productimage($row)) ?>" alt="" loading="lazy">
-								<?php if($row["discountprice"] != 0){ ?><span class="sale"><?php echo uilang("Sale") ?></span><?php } ?>
+								<?php if($onsale){ ?><span class="sale"><?php echo uilang("Sale") ?></span><?php } ?>
 							</a>
-							<h2 class="producttitle"><a href="<?php echo $posturl ?>"><?php echo esc($row["title"]) ?></a></h2>
-							<div class="cardprice">
-								<span class="price thiscurrentpricedisplay"><?php echo $currencysymbol . number_format($saleprice, $deccount) ?></span>
-								<?php if($row["discountprice"] != 0){ ?><del class="oldprice"><?php echo $currencysymbol . number_format($row["normalprice"], $deccount) ?></del><?php } ?>
+							<div class="cardtext">
+								<h2 class="producttitle"><a href="<?php echo $posturl ?>"><?php echo esc($row["title"]) ?></a></h2>
+								<?php if($wide){ ?><p class="cardsummary"><?php echo esc(summary($row["content"], 160)) ?></p><?php } ?>
+								<div class="cardprice">
+									<span class="price thiscurrentpricedisplay"><?php echo $currencysymbol . number_format($saleprice, $deccount) ?></span>
+									<?php if($onsale){ ?><del class="oldprice"><?php echo $currencysymbol . number_format($row["normalprice"], $deccount) ?></del><?php } ?>
+								</div>
+								<div class="productoptions" style="display: none;"><?php echo $row["options"] ?></div>
+								<button type="button" class="addbutton" onclick="addfromcard(<?php echo $productindex ?>)"><?php echo uilang("Add to Cart") ?></button>
+								<div class="stepper" role="group" aria-label="<?php echo uilang("Quantity") ?>" style="display: none;">
+									<button type="button" class="stepdown" aria-label="<?php echo uilang("Remove one") ?>" onclick="stepcard(<?php echo $productindex ?>, -1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+									<span class="stepcount" aria-live="polite">1</span>
+									<button type="button" class="stepup" aria-label="<?php echo uilang("Add one") ?>" onclick="stepcard(<?php echo $productindex ?>, 1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
+								</div>
 							</div>
-							<div class="productoptions" style="display: none;"><?php echo $row["options"] ?></div>
-							<div class="cardbuy">
-								<input class="productquantity" type="number" inputmode="numeric" value="1" min="1" aria-label="<?php echo uilang("Quantity") ?>" onkeyup="onlyNumbers(this)">
-								<button type="button" class="addbutton" onclick="addtocart(<?php echo $productindex ?>); showadded(this)"><?php echo uilang("Add to Cart") ?></button>
-							</div>
-							<button type="button" class="whatsmorebutton" aria-expanded="false" onclick="showmore(<?php echo $productindex ?>); this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') != 'true')"><?php echo uilang("More") ?> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
-							<div class="whatsmorecontent" style="display: none;"><?php echo esc(summary($row["content"], 120)) ?> <a href="<?php echo $posturl ?>"><?php echo uilang("Continue") ?></a></div>
 						</article>
 						<?php
 						$productindex = $productindex + 1;
@@ -856,7 +873,7 @@ if($websitetitle == ""){
 					$(".filmblock").each(function(){
 						var card = $(this)
 						var category = card.find(".categoryname").text()
-						var text = (category + " " + card.find(".realproducttitle").text() + " " + card.find(".whatsmorecontent").text()).toLowerCase()
+						var text = (category + " " + card.find(".realproducttitle").text() + " " + card.find(".searchtext").text()).toLowerCase()
 						var match = (currentcategory == "" || category == currentcategory) && text.indexOf(keyword) > -1
 						card.toggle(match)
 						if(match) shown++
@@ -893,15 +910,12 @@ if($websitetitle == ""){
 				
 				showproductoptions()
 				
-				function showmore(n){
-					$(".whatsmorecontent").eq(n).slideToggle()
-				}
-				
 				function overrideprice(n){
 					var selectedprice = $(".currentproductoption"+n+" option:selected").val()
 					$(".thiscurrentprice").eq(n).html($(".currentproductoption"+n+" option:selected").val())
 					selectedprice = parseFloat(selectedprice)
 					$(".thiscurrentpricedisplay").eq(n).html("<?php echo $currencysymbol ?>" + tSep(selectedprice.toFixed(<?php echo $deccount ?>)))
+					synccards()
 				}
 				
 				var cartobject = []
@@ -922,15 +936,85 @@ if($websitetitle == ""){
 				loaddata()
 				updatecartcount()
 				
+				//Name (with the chosen option) and price a card would add to the cart
+				function cardproduct(n){
+					var card = $(".filmblock").eq(n)
+					var option = card.find(".currentproductoption"+n+" option:selected").text()
+					return {
+						title : card.find(".realproducttitle").text() + (option != "" ? " - " + option : ""),
+						price : parseFloat(card.find(".thiscurrentprice").text())
+					}
+				}
+				
+				//Position of a card's product in the cart, or -1
+				function cardincart(n){
+					var product = cardproduct(n)
+					for(var i = 0; i < cartobject.length; i++){
+						if(cartobject[i].title == product.title && cartobject[i].price == product.price)
+							return i
+					}
+					return -1
+				}
+				
+				//Cards already in the cart show - 1 + instead of the add button
+				function synccards(){
+					$(".filmblock").each(function(n){
+						var i = cardincart(n)
+						$(this).find(".addbutton").toggle(i < 0)
+						$(this).find(".stepper").css("display", i < 0 ? "none" : "flex")
+						if(i >= 0)
+							$(this).find(".stepcount").text(cartobject[i].quantity)
+					})
+				}
+				
+				function addfromcard(n){
+					addtocart(n)
+					var card = $(".filmblock").eq(n)
+					card.find(".stepup").trigger("focus")
+					flytocart(card.find(".cardphoto img")[0])
+				}
+				
+				function stepcard(n, change){
+					var i = cardincart(n)
+					if(i < 0)
+						return
+					cartobject[i].quantity += change
+					if(cartobject[i].quantity < 1)
+						cartobject.splice(i, 1)
+					savedata()
+					updatecartcount()
+					if(cardincart(n) < 0)
+						$(".filmblock").eq(n).find(".addbutton").trigger("focus")
+				}
+				
+				//The product photo travels to the cart button
+				function flytocart(photo){
+					var cart = document.getElementById("cartbutton")
+					if(!photo || !photo.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+						return
+					var from = photo.getBoundingClientRect(), to = cart.getBoundingClientRect()
+					var copy = photo.cloneNode()
+					copy.className = "flyingphoto"
+					copy.style.cssText = "left:" + from.left + "px;top:" + from.top + "px;width:" + from.width + "px;height:" + from.height + "px"
+					document.body.appendChild(copy)
+					var x = to.left + to.width / 2 - from.left - from.width / 2
+					var y = to.top + to.height / 2 - from.top - from.height / 2
+					copy.animate([
+						{ transform : "none", opacity : 1 },
+						{ transform : "translate(" + x * .35 + "px," + y * .7 + "px) scale(.45)", opacity : 1, offset : .55 },
+						{ transform : "translate(" + x + "px," + y + "px) scale(.08)", opacity : .4 }
+					], { duration : 600, easing : "cubic-bezier(.4,0,.3,1)" }).onfinish = function(){
+						copy.remove()
+						cart.animate([{ transform : "scale(1)" }, { transform : "scale(1.12)" }, { transform : "scale(1)" }], 260)
+					}
+				}
+				
 				function addtocart(n){
 					
 					var prod = $(".filmblock").eq(n)
-					var prodop = prod.find(".currentproductoption"+n+" option:selected").text()
-					if(prodop != "")
-						prodop = " - " + prodop
-					var prodtitle = prod.find(".realproducttitle").text() + prodop
-					var prodprice = parseFloat(prod.find(".thiscurrentprice").text())
-					var prodquantity = parseFloat(prod.find(".productquantity").val())
+					var prodtitle = cardproduct(n).title
+					var prodprice = cardproduct(n).price
+					var prodquantity = 1
 					var prodimage = prod.find(".prodimage").eq(0).text()
 					
 					function pushit(){
@@ -971,6 +1055,7 @@ if($websitetitle == ""){
 					})
 					<?php } ?>
 					$("#cartcount").html(cartobject.length)
+					synccards()
 					
 				}
 				
@@ -1036,6 +1121,7 @@ if($websitetitle == ""){
 					var newvalue = parseFloat($("#cartq"+n).val())
 					cartobject[n].quantity = newvalue
 					showcartui()
+					synccards()
 				}
 				
 				function chatnow(){
@@ -1065,14 +1151,6 @@ if($websitetitle == ""){
 				function quicksearch(){
 					$(".searchbox").toggleClass("hastext", $("#quicksearch").val() != "")
 					applyfilters()
-				}
-				
-				function showadded(button){
-					clearTimeout(button.addedtimer)
-					$(button).addClass("added").text("<?php echo uilang("Added") ?>")
-					button.addedtimer = setTimeout(function(){
-						$(button).removeClass("added").text("<?php echo uilang("Add to Cart") ?>")
-					}, 1200)
 				}
 				
 				function clearSearchInput(){
@@ -1107,13 +1185,23 @@ if($websitetitle == ""){
 				}
 				
 				$(document).ready(function(){
+					//The knob slides along the ring to the photo that is showing
+					$('#firstthree').on("beforeChange", function(event, slick, from, to){
+						$(".stops").attr("data-at", to).find(".stop").each(function(n){
+							$(this).attr("aria-current", n == to)
+						})
+						$(".knob").text("0" + (to + 1))
+					})
 					$('#firstthree').slick({
 						autoplaySpeed: 6000,
 						autoplay : !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
 						infinite: true,
-						prevArrow: '<button type="button" class="slidenav slideprev" aria-label="<?php echo uilang("Previous") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5"/></svg></button>',
-						nextArrow: '<button type="button" class="slidenav slidenext" aria-label="<?php echo uilang("Next") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 7 5 5-5 5"/></svg></button>',
+						fade: true,
+						arrows: false,
 					});
+					$(".stops").on("mouseenter focusin", function(){
+						$('#firstthree').slick("slickPause")
+					})
 				})
 				
 				function onlyNumbers(num){
