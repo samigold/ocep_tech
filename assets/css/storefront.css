@@ -63,7 +63,7 @@ body{
 	overflow-x: clip;
 }
 
-html{ background: linear-gradient(var(--canvas-top), var(--canvas) 700px) var(--canvas) no-repeat; }
+html{ overflow-x: clip; background: linear-gradient(var(--canvas-top), var(--canvas) 700px) var(--canvas) no-repeat; }
 
 h1, h2, h3, p{ margin: 0; }
 h1, h2, h3, .price, .sitefooter strong{ font-family: var(--display); font-weight: 600; }
