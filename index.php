@@ -10,6 +10,40 @@ $deccount = 2;
 if($cfg->disabledecimals == 1)
     $deccount = 0;
 
+//The homepage uses the new design (assets/css/storefront.css). Product pages still use style.php.
+$ishome = !isset($_GET["post"]);
+$postid = "";
+$row = null;
+$postdate = "";
+
+//Escape text for HTML without double-encoding entities that are already stored
+function esc($text){
+	return htmlspecialchars((string)$text, ENT_QUOTES, "UTF-8", false);
+}
+
+//Product picture path, falling back to the default image
+function productimage($row){
+	return $row["picture"] == "" ? "images/defaultimg.jpg" : "pictures/" . $row["picture"];
+}
+
+//Plain-text start of a product description
+function summary($html, $length){
+	$text = trim(html_entity_decode(strip_tags((string)$html), ENT_QUOTES, "UTF-8"));
+	if(preg_match("/^.{" . $length . "}(?=.)/us", $text, $match))
+		$text = rtrim($match[0]) . "...";
+	return $text;
+}
+
+//Current price, with the old price struck through when discounted
+function pricehtml($row){
+	global $currencysymbol, $deccount;
+	if($row["discountprice"] != 0)
+		return "<span class='price'>" . $currencysymbol . number_format($row["discountprice"], $deccount) . "</span> <del class='oldprice'>" . $currencysymbol . number_format($row["normalprice"], $deccount) . "</del>";
+	return "<span class='price'>" . $currencysymbol . number_format($row["normalprice"], $deccount) . "</span>";
+}
+
+$arrowicon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>';
+
 
 if($websitetitle == ""){
 	?>
@@ -70,9 +104,11 @@ if($websitetitle == ""){
 								}
 							    
 							}
-									$mil = $row["time"];
-									$seconds = $mil / 1000;
-									$postdate = date("d-m-Y", $seconds);
+									if($row){
+										$mil = $row["time"];
+										$seconds = $mil / 1000;
+										$postdate = date("d-m-Y", $seconds);
+									}
 									?>
 			
 			<title><?php echo $title ?></title>
@@ -81,35 +117,67 @@ if($websitetitle == ""){
 			<meta http-equiv="Pragma" content="no-cache" />
 			<meta http-equiv="Expires" content="0" />
 			<meta http-equiv="x-ua-compatible" content="ie=edge">
+			<?php if(!$ishome){ ?>
 			<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+			<?php } ?>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
+			<?php if($ishome){ ?>
+			<meta property="og:title" content="<?php echo esc($websitetitle) ?>">
+			<meta property="og:description" content="<?php echo esc(trim(strip_tags($about))) ?>">
+			<meta property="og:image" content="<?php echo $baseurl . ($logo != "" ? "pictures/" . $logo : "images/logo.png") ?>">
+			<?php } else { ?>
             <meta property="og:title" content="<?php echo $row["title"] ?>">
             <meta property="og:description" content="Your post description goes here.">
             <meta property="og:image" content="<?php echo $picture;?>">
+			<?php } ?>
 			<link rel="shortcut icon" href="<?php echo $baseurl ?>favicon.ico" type="image/x-icon">
 			<link rel="icon" href="<?php echo $baseurl ?>favicon.ico" type="image/x-icon">
 			
 			<script src="jquery.min.js"></script>
+			<?php if(!$ishome){ ?>
 			<link href="https://fonts.googleapis.com/css2?family=Dosis:wght@300&display=swap" rel="stylesheet">
+			<?php } ?>
 			<link rel="stylesheet" type="text/css" href="<?php echo $baseurl ?>assets/css/font-awesome.css">
 			<link rel="stylesheet" type="text/css" href="<?php echo $baseurl ?>slick/slick.css"/>
 			<link rel="stylesheet" type="text/css" href="<?php echo $baseurl ?>slick/slick-theme.css"/>
 			<script type="text/javascript" src="<?php echo $baseurl ?>slick/slick.min.js"></script>
 			<link rel="stylesheet" type="text/css" href="<?php echo $baseurl ?>sharingbuttons.css"/>
-			<?php include("style.php"); ?>
+			<?php if($ishome){ ?>
+			<link rel="stylesheet" type="text/css" href="<?php echo $baseurl ?>assets/css/storefront.css?v=<?php echo filemtime(__DIR__ . "/assets/css/storefront.css") ?>">
+			<?php } else { include("style.php"); } ?>
 			<script src="<?php echo $baseurl ?>somefunctions.js"></script>
 		</head>
 		<body>
+			<?php
+			$currentlogo = "images/logo.png";
+			if($logo != "")
+				$currentlogo = "pictures/" . $logo;
+			
+			if($ishome){
+			?>
+			<header class="topbar">
+				<a class="brand" href="<?php echo $baseurl ?>">
+					<img src="<?php echo $baseurl . $currentlogo ?>" alt="">
+					<h1><?php echo esc($websitetitle) ?></h1>
+				</a>
+				<div class="searchbox" role="search">
+					<input type="search" id="quicksearch" oninput="quicksearch()" placeholder="<?php echo uilang("Search") ?>..." aria-label="<?php echo uilang("Search") ?>" autocomplete="off">
+					<button type="button" class="searchclear" onclick="clearSearchInput()" aria-label="<?php echo uilang("Clear search") ?>">
+						<svg class="icon-search" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+						<svg class="icon-clear" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+					</button>
+				</div>
+				<button type="button" id="cartbutton" onclick="showcartui()" aria-label="<?php echo uilang("Shopping Cart") ?>">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 12H4L5 8Z"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></svg>
+					<span id="cartcount" aria-live="polite">0</span>
+				</button>
+			</header>
+			<?php } else { ?>
 			<div id="header">
 				<div>
 					<div class="inlinecenterblock">
 						<div>
-							<?php
-							$currentlogo = "images/logo.png";
-							if($logo != "")
-								$currentlogo = "pictures/" . $logo;
-							?>
 							<a href="<?php echo $baseurl ?>"><img src="<?php echo $baseurl . $currentlogo ?>" style="height: 64px;"></a>
 						</div>
 						
@@ -126,7 +194,7 @@ if($websitetitle == ""){
 								<i class="fa fa-search"></i>
 							</div>
 							<div style="display: table-cell">
-								<input <?php if(isset($_GET["post"])){ ?> onkeyup="searchonhomepage()" <?php } else { ?> onkeyup="quicksearch()" <?php } ?> id="quicksearch" placeholder="<?php echo uilang("Search") ?>..." style="border: none; background-color: inherit; outline: none; margin: 0px; padding: 10px;">
+								<input onkeyup="searchonhomepage()" id="quicksearch" placeholder="<?php echo uilang("Search") ?>..." style="border: none; background-color: inherit; outline: none; margin: 0px; padding: 10px;">
 							</div>
 							<div style="display: table-cell; width: 50px; text-align: center; cursor: pointer;" onclick="clearSearchInput()">
 								<i class="fa fa-times-circle"></i>
@@ -135,8 +203,8 @@ if($websitetitle == ""){
 					</div>
 				</div>
 			</div>
-			
 			<?php
+			}
 			
 			//Post (single page)
 			
@@ -607,166 +675,121 @@ if($websitetitle == ""){
 			
 			else{
 				?>
-				<div class="section" id="categoriesbar">
-					<div style="text-align: center; overflow: auto; white-space: nowrap;">
-						<?php
-						$sql = "SELECT * FROM $tablecategories ORDER BY category ASC";
-						$result = mysqli_query($connection, $sql);
-						if($result){
-							?>
-							<div onclick="filtercategory('')" class="categoryblock" style="border: 1px solid <?php echo $maincolor ?>;padding: 10px; cursor: pointer;"><i class="fa fa-tag"></i> <?php echo uilang("All") ?></div>
-							<?php
-							while($row = mysqli_fetch_assoc($result)){
-								?>
-								<div onclick="filtercategory('<?php echo $row["category"] ?>')" class="categoryblock" style="border: 1px solid <?php echo $maincolor ?>;padding: 10px; cursor: pointer;"><i class="fa fa-tag"></i> <?php echo $row["category"] ?></div>
-								<?php
-							}
-						}
-						?>
-					</div>
-				</div>
-				
+				<main>
 				<?php
 				if($enablerecentpostsliders){
-					?>
+					$newest = array();
+					$result = mysqli_query($connection, "SELECT * FROM $tableposts ORDER BY id DESC LIMIT 5");
+					if($result)
+						$newest = mysqli_fetch_all($result, MYSQLI_ASSOC);
+					$slides = array_slice($newest, 0, 3);
+					$sidetiles = array_slice($newest, 3);
 					
-					<div class="section firstthreecontainer">
-						<div id="firstthree">
-							<?php
-							$sql = "SELECT * FROM $tableposts ORDER BY id DESC LIMIT 3";
-							$result = mysqli_query($connection, $sql);
-							if($result){
-								if(mysqli_num_rows($result) == 0){
-									echo "<p>" .uilang("There is no post published"). ".</p>";
-								}else{
-									while($row = mysqli_fetch_assoc($result)){
-										$imagefile = $row["picture"];
-										if($imagefile == ""){
-											$imagefile = "images/filmbg.jpg";
-										}else{
-											$imagefile = "pictures/" . $imagefile;
-										}
+					if(count($slides) > 0){
+						?>
+						<section class="hero<?php if(count($sidetiles) == 0) echo " hero-wide" ?>" aria-label="<?php echo uilang("New products") ?>">
+							<div class="tile heroslider">
+								<div id="firstthree">
+									<?php
+									foreach($slides as $n => $row){
+										$posturl = $baseurl . "?post=" . urlencode($row["postid"]);
 										?>
-										
-										<div class="firstthreeblock" style="background: url(<?php echo $baseurl . $imagefile ?>) no-repeat center center; background-size: cover; -webkit-background-size: cover; -moz-background-size: cover; -o-background-size: cover;">
-											<a href="?post=<?php echo $row["postid"] ?>">
-												<div style="display: table; width: 100%; height: 100%; background-color: rgba(0,0,0,.5); padding: 40px; box-sizing: border-box; border-radius: 5px;">
-													<div class="smallinmobile w75">
-														<h2><?php echo shorten_text($row["title"], 40, ' ...', true) ?></h2>
-														<p><?php echo shorten_text(strip_tags($row["content"]), 256, ' ...', false) ?></p>
+										<div>
+											<article class="slide">
+												<div class="slidetext">
+													<span class="tag"><?php echo esc(showCatName($row["catid"])) ?></span>
+													<h2><?php echo esc($row["title"]) ?></h2>
+													<div class="slidedetail">
+														<?php if(count($slides) > 1){ ?><span class="slidenumber" aria-hidden="true"><?php echo sprintf("%02d", $n + 1) ?></span><?php } ?>
+														<p><?php echo esc(summary($row["content"], 130)) ?></p>
 													</div>
-													<div class="smallinmobile w25" style="vertical-align: middle; text-align: center;">
-														<div class="morebutton"><?php echo uilang("MORE") ?> <i class="fa fa-chevron-right" style="width: 30px;"></i></div>
-													</div>
+													<div class="slideprice"><?php echo pricehtml($row) ?></div>
+													<a class="cta" href="<?php echo $posturl ?>"><?php echo uilang("View product") ?><span><?php echo $arrowicon ?></span></a>
 												</div>
-											</a>
+												<div class="slidephoto"><img src="<?php echo $baseurl . esc(productimage($row)) ?>" alt=""></div>
+											</article>
 										</div>
 										<?php
 									}
-								}
-							}
-							
-							?>
-						</div>
-					</div>
-					<?php
+									?>
+								</div>
+							</div>
+							<?php if(count($sidetiles) > 0){ ?>
+							<div class="sidetiles">
+								<?php foreach($sidetiles as $row){ ?>
+								<a class="tile sidetile" href="<?php echo $baseurl ?>?post=<?php echo urlencode($row["postid"]) ?>">
+									<img src="<?php echo $baseurl . esc(productimage($row)) ?>" alt="">
+									<span class="roundarrow"><?php echo $arrowicon ?></span>
+									<div class="sidetext">
+										<h2><?php echo esc($row["title"]) ?></h2>
+										<div><?php echo pricehtml($row) ?></div>
+									</div>
+								</a>
+								<?php } ?>
+							</div>
+							<?php } ?>
+						</section>
+						<?php
+					}
 				}
 				?>
 				
-				<div class="section gridcontainerunscrollable">
+				<nav class="categories" id="categoriesbar" aria-label="<?php echo uilang("Categories") ?>">
+					<button type="button" class="pill active" aria-pressed="true" data-category="" onclick="filtercategory('')"><?php echo uilang("All") ?></button>
 					<?php
-					$sql = "SELECT * FROM $tableposts ORDER BY id DESC";
-					$result = mysqli_query($connection, $sql);
+					$result = mysqli_query($connection, "SELECT * FROM $tablecategories ORDER BY category ASC");
 					if($result){
-						if(mysqli_num_rows($result) > 0){
-							$productindex = 0;
-							while($row = mysqli_fetch_assoc($result)){
-								
-								$imagefile = $row["picture"];
-								if($imagefile == ""){
-									$imagefile = "images/defaultimg.jpg";
-								}else{
-									$imagefile = "pictures/" . $imagefile;
-								}
-								$currentcategory = showCatName($row["catid"]);
-								?>
-								
-								<!-- Thumbnail -->
-								<div class="filmblock">
-									<div class="categoryname" style="display: none;"><?php echo $currentcategory ?></div>
-									<a href="<?php echo $baseurl ?>?post=<?php echo $row["postid"] ?>">
-										<?php
-										if($thumbnailmode == "0"){
-											?>
-												<div class="productthumbnail" style="cursor: pointer; background-image: url(<?php echo $baseurl . $imagefile ?>); background-attachment: fill; background-position: center; background-repeat: no-repeat; background-size: auto 100%;">
-											</div>
-											<?php
-										}else if($thumbnailmode == "1"){
-											?>
-												<div class="productthumbnail" style="cursor: pointer; background-image: url(<?php echo $baseurl . $imagefile ?>); background-attachment: fill; background-position: center; background-repeat: no-repeat; background-size: 100% 100%;">
-											</div>
-											<?php
-										}
-										?>
-									</a>
-									<div class="prodimage" style="display: none;"><?php echo $imagefile ?></div>
-								<div>
-										
-										<?php
-										$saleprice = $row["normalprice"];
-										$oldprice = "";
-										if($row["discountprice"] != 0){
-											$saleprice = $row["discountprice"];
-											$oldprice = "<span style='margin: 0px; margin-top: 20px; text-decoration: line-through; font-size: 12px; margin-right: 10px; color: gray;'>" . $currencysymbol . number_format($row["normalprice"], $deccount) . "</span>";
-										}
-										?>
-										
-										<h2 style="margin-top: 20px;" class="producttitle"><?php echo shorten_text($row["title"], 25, ' ...', false) ?></h2>
-										<div class="realproducttitle" style="display: none"><?php echo $row["title"] ?></div>
-										<div class="productoptions" style="display: none"><?php echo $row["options"] ?></div>
-										
-										<style>
-										    /* CSS for mobile devices */
-                                            @media screen and (max-width: 767px) {
-                                                .price-container {
-                                                    display: block; /* Change to block layout for smaller screens */
-                                                }
-                                                .price-container input.productquantity {
-                                                    width: 100%; /* Make input field full width on smaller screens */
-                                                    margin: 5px 0; /* Adjust margin for better spacing */
-                                                }
-                                            }
-
-										</style>
-										
-                                	    <!-- Price -->
-                                        <div class="price-container" style="padding-bottom: 20px; font-size: 20px; font-weight: bold; color: <?php echo $maincolor ?>">
-                                            <?php echo $oldprice?>
-                                            <span class="thiscurrentpricedisplay"><?php echo $currencysymbol ?><?php echo number_format($saleprice, $deccount) ?></span>
-                                            <span style="display: none;" class="thiscurrentprice"><?php echo $saleprice ?></span>
-                                            <span style="font-size: 12px;">x</span>
-                                            <input class="productquantity" type="number" value="1" min="1" style="vertical-align: middle; display: inline-block; width: 60px; font-weight: bold; padding: 10px; margin: 5px; border-radius: 0px;" onkeyup="onlyNumbers(this)">
-                                        </div>
-                                        <!-- Price end -->
-    
-										
-										<div class="morebutton" onclick="addtocart(<?php echo $productindex ?>)"><i class="fa fa-shopping-cart"></i> <?php echo uilang("Add to Cart") ?></div>
-										<div style="padding: 20px;"><a onclick="showmore(<?php echo $productindex ?>)" class="textlink whatsmorebutton" style="cursor: pointer; text-decoration: none;"><i class="fa fa-chevron-down"></i> <?php echo uilang("More") ?></a><div class="whatsmorecontent" style="display: none; padding: 5px; font-size: 12px;"><?php echo shorten_text(strip_tags($row["content"]), 50, " ...") ?><br><a class="textlink" href="<?php echo $baseurl ?>?post=<?php echo $row["postid"] ?>"><?php echo uilang("Continue") ?></a></div></div>
-									</div>
-								</div>
-								<?php
-								
-								$productindex = $productindex + 1;
-
-							}
+						while($row = mysqli_fetch_assoc($result)){
+							?>
+							<button type="button" class="pill" aria-pressed="false" data-category="<?php echo esc($row["category"]) ?>" onclick="filtercategory(this.getAttribute('data-category'))"><?php echo esc($row["category"]) ?></button>
+							<?php
 						}
 					}
-					
 					?>
-				</div>
+				</nav>
+				
+				<section class="products" aria-label="<?php echo uilang("Products") ?>">
+					<?php
+					$productindex = 0;
+					$result = mysqli_query($connection, "SELECT * FROM $tableposts ORDER BY id DESC");
+					while($result && $row = mysqli_fetch_assoc($result)){
+						$posturl = $baseurl . "?post=" . urlencode($row["postid"]);
+						$saleprice = $row["discountprice"] != 0 ? $row["discountprice"] : $row["normalprice"];
+						?>
+						<article class="filmblock">
+							<div class="categoryname" style="display: none;"><?php echo esc(showCatName($row["catid"])) ?></div>
+							<div class="realproducttitle" style="display: none;"><?php echo esc($row["title"]) ?></div>
+							<div class="prodimage" style="display: none;"><?php echo esc(productimage($row)) ?></div>
+							<span style="display: none;" class="thiscurrentprice"><?php echo $saleprice ?></span>
+							
+							<a class="cardphoto" href="<?php echo $posturl ?>" tabindex="-1" aria-hidden="true">
+								<img class="<?php echo $thumbnailmode == "1" ? "stretched" : "" ?>" src="<?php echo $baseurl . esc(productimage($row)) ?>" alt="" loading="lazy">
+								<?php if($row["discountprice"] != 0){ ?><span class="sale"><?php echo uilang("Sale") ?></span><?php } ?>
+							</a>
+							<h2 class="producttitle"><a href="<?php echo $posturl ?>"><?php echo esc($row["title"]) ?></a></h2>
+							<div class="cardprice">
+								<span class="price thiscurrentpricedisplay"><?php echo $currencysymbol . number_format($saleprice, $deccount) ?></span>
+								<?php if($row["discountprice"] != 0){ ?><del class="oldprice"><?php echo $currencysymbol . number_format($row["normalprice"], $deccount) ?></del><?php } ?>
+							</div>
+							<div class="productoptions" style="display: none;"><?php echo $row["options"] ?></div>
+							<div class="cardbuy">
+								<input class="productquantity" type="number" inputmode="numeric" value="1" min="1" aria-label="<?php echo uilang("Quantity") ?>" onkeyup="onlyNumbers(this)">
+								<button type="button" class="addbutton" onclick="addtocart(<?php echo $productindex ?>); showadded(this)"><?php echo uilang("Add to Cart") ?></button>
+							</div>
+							<button type="button" class="whatsmorebutton" aria-expanded="false" onclick="showmore(<?php echo $productindex ?>); this.setAttribute('aria-expanded', this.getAttribute('aria-expanded') != 'true')"><?php echo uilang("More") ?> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+							<div class="whatsmorecontent" style="display: none;"><?php echo esc(summary($row["content"], 120)) ?> <a href="<?php echo $posturl ?>"><?php echo uilang("Continue") ?></a></div>
+						</article>
+						<?php
+						$productindex = $productindex + 1;
+					}
+					?>
+					<p id="noproducts" role="status"<?php if($productindex > 0) echo ' style="display: none;"' ?>><?php echo $productindex > 0 ? uilang("Nothing found") : uilang("There is no post published") ?></p>
+				</section>
+				</main>
 				<?php
 			}
 			
+			if(!$ishome){
 			?>
 			
 			<div id="cartbutton" onclick="showcartui()">
@@ -775,18 +798,29 @@ if($websitetitle == ""){
 					<i class="fa fa-shopping-cart" style="cursor: pointer;"></i>
 				</div>
 			</div>
+			<?php } ?>
 			
 			<div id="imagedisplayer" onclick="hideimagedisplayer()"></div>
 			
 			
 			<!-- Footer -->
+			<?php if($ishome){ ?>
+			<footer class="tile sitefooter">
+				<div>
+					<strong><?php echo esc($websitetitle) ?></strong>
+					<div class="about"><?php echo $about ?></div>
+				</div>
+				<span>© <?php echo date("Y"); ?> <?php echo esc($websitetitle) ?>. All rights reserved.</span>
+			</footer>
+			<?php } else { ?>
 			<div class="section footercopyright">
 				<span>© <?php echo date("Y"); ?> <?php echo $websitetitle; ?>. All rights reserved.</span>
 			</div>
+			<?php } ?>
 			
 			<div id="cartui">
 				<div style="max-width: 720px; margin: 0 auto;">
-				<h3 onclick='hidecartui()' style='color: <?php echo $maincolor ?>; cursor: pointer;'><i class='fa fa-arrow-left'></i> Back</h3>
+				<h3 onclick='hidecartui()' style='color: <?php echo $ishome ? "inherit" : $maincolor ?>; cursor: pointer;'><i class='fa fa-arrow-left'></i> Back</h3>
 					<h1><i class='fa fa-shopping-cart'></i> <?php echo uilang("Shopping Cart") ?></h1>
 					<div id="cartdata"></div>
 				</div>
@@ -808,33 +842,51 @@ if($websitetitle == ""){
 				
 				function filtercategory(catname){
 					currentcategory = catname
-					if(catname == ""){
-						$(".filmblock").fadeIn()
-					}else{
-						$(".filmblock").hide()
-						for(var i = 0; i < $(".filmblock").length; i++){
-							if($(".filmblock").eq(i).find(".categoryname").html() == catname)
-								$(".filmblock").eq(i).fadeIn()
-						}
-					}
+					$(".pill").each(function(){
+						var active = $(this).attr("data-category") == catname
+						$(this).toggleClass("active", active).attr("aria-pressed", active)
+					})
+					applyfilters()
+				}
+				
+				//Show the products that match both the category and the search text
+				function applyfilters(){
+					var keyword = ($("#quicksearch").val() || "").trim().toLowerCase()
+					var shown = 0
+					$(".filmblock").each(function(){
+						var card = $(this)
+						var category = card.find(".categoryname").text()
+						var text = (category + " " + card.find(".realproducttitle").text() + " " + card.find(".whatsmorecontent").text()).toLowerCase()
+						var match = (currentcategory == "" || category == currentcategory) && text.indexOf(keyword) > -1
+						card.toggle(match)
+						if(match) shown++
+					})
+					if($(".filmblock").length > 0)
+						$("#noproducts").toggle(shown == 0)
 				}
 				
 				function showproductoptions(){
 					for(var i = 0; i < $(".filmblock").length; i++){
 						var po = $(".filmblock").eq(i).find(".productoptions").html()
 						if(po != ""){
-							var poobject = JSON.parse(po)
+							//Skip products whose saved options are broken, so the cart keeps working
+							try{
+								var poobject = JSON.parse(po)
+							}catch(e){
+								$(".filmblock").eq(i).find(".productoptions").empty()
+								continue
+							}
 							var pocontents = ""
 							for(var x = 0; x < poobject[0].options.length; x++){
 								if(x == 0){
 									var selectedprice = poobject[0].options[x].price
 									$(".thiscurrentprice").eq(i).html(selectedprice)
 									selectedprice = parseFloat(selectedprice)
-									$(".thiscurrentpricedisplay").eq(i).html(tSep(selectedprice.toFixed(<?php echo $deccount ?>)))
+									$(".thiscurrentpricedisplay").eq(i).html("<?php echo $currencysymbol ?>" + tSep(selectedprice.toFixed(<?php echo $deccount ?>)))
 								}
 								pocontents += "<option value=" +poobject[0].options[x].price + ">" +poobject[0].options[x].title+ "</option>"
 							}
-							$(".filmblock").eq(i).find(".productoptions").html("<label class='poptionname'>" +poobject[0].title+ "</label><select onchange='overrideprice("+i+")' class='currentproductoption"+i+"' style='padding: 3px; width: 114px; margin: 0 auto;'>" + pocontents + "</select>").show()
+							$(".filmblock").eq(i).find(".productoptions").html("<label class='poptionname'>" +poobject[0].title+ "</label><select onchange='overrideprice("+i+")' class='currentproductoption"+i+"'>" + pocontents + "</select>").show()
 						}
 					}
 				}
@@ -849,7 +901,7 @@ if($websitetitle == ""){
 					var selectedprice = $(".currentproductoption"+n+" option:selected").val()
 					$(".thiscurrentprice").eq(n).html($(".currentproductoption"+n+" option:selected").val())
 					selectedprice = parseFloat(selectedprice)
-					$(".thiscurrentpricedisplay").eq(n).html(tSep(selectedprice.toFixed(<?php echo $deccount ?>)))
+					$(".thiscurrentpricedisplay").eq(n).html("<?php echo $currencysymbol ?>" + tSep(selectedprice.toFixed(<?php echo $deccount ?>)))
 				}
 				
 				var cartobject = []
@@ -913,9 +965,11 @@ if($websitetitle == ""){
 				
 				function updatecartcount(){
 					
+					<?php if(!$ishome){ ?>
 					$("#cartbutton").fadeOut(100, function(){
 						$("#cartbutton").fadeIn()
 					})
+					<?php } ?>
 					$("#cartcount").html(cartobject.length)
 					
 				}
@@ -923,6 +977,7 @@ if($websitetitle == ""){
 				function removeitem(i){
 					cartobject.splice(i, 1);
 					showcartui();
+					updatecartcount();
 				}
 				
 				var ordermessage = ""
@@ -1008,19 +1063,20 @@ if($websitetitle == ""){
 				}
 				
 				function quicksearch(){
-					var keyword = $("#quicksearch").val();
-					keyword = keyword.toLowerCase();
-					if(keyword.length > 0){
-						for(var i = 0; i < $(".filmblock").length; i++){
-							if($(".filmblock")[i].innerHTML.toLowerCase().indexOf(keyword) > -1) $(".filmblock")[i].style.display = "inline-block";
-							else $(".filmblock")[i].style.display = "none";
-						}
-					} else $(".filmblock").css({ display : "inline-block" });
-					
+					$(".searchbox").toggleClass("hastext", $("#quicksearch").val() != "")
+					applyfilters()
+				}
+				
+				function showadded(button){
+					clearTimeout(button.addedtimer)
+					$(button).addClass("added").text("<?php echo uilang("Added") ?>")
+					button.addedtimer = setTimeout(function(){
+						$(button).removeClass("added").text("<?php echo uilang("Add to Cart") ?>")
+					}, 1200)
 				}
 				
 				function clearSearchInput(){
-					$("#quicksearch").val("")
+					$("#quicksearch").val("").trigger("focus")
 					quicksearch()
 				}
 				
@@ -1037,12 +1093,13 @@ if($websitetitle == ""){
 				try{
 					if(location.href.split("#")[1].split("=")[0] == "search"){
 						if(location.href.split("#")[1].split("=")[1] != ""){
-							$("#quicksearch").val(location.href.split("#")[1].split("=")[1])
+							$("#quicksearch").val(decodeURIComponent(location.href.split("#")[1].split("=")[1]))
 							quicksearch()
 						}
 					}else if(location.href.split("#")[1].split("=")[0] == "filtercat"){
 						if(location.href.split("#")[1].split("=")[1] != ""){
-							filtercategory(location.href.split("#")[1].split("=")[1]);
+							var linkedcategory = decodeURIComponent(location.href.split("#")[1].split("=")[1])
+								filtercategory(linkedcategory == "all" ? "" : linkedcategory);
 						}
 					}
 				}catch(e){
@@ -1051,9 +1108,11 @@ if($websitetitle == ""){
 				
 				$(document).ready(function(){
 					$('#firstthree').slick({
-						autoplaySpeed: 3000,
-						autoplay : true,
+						autoplaySpeed: 6000,
+						autoplay : !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
 						infinite: true,
+						prevArrow: '<button type="button" class="slidenav slideprev" aria-label="<?php echo uilang("Previous") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5"/></svg></button>',
+						nextArrow: '<button type="button" class="slidenav slidenext" aria-label="<?php echo uilang("Next") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 7 5 5-5 5"/></svg></button>',
 					});
 				})
 				

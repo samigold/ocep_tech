@@ -130,6 +130,14 @@
 			"here" => "di sini",
 			"Order Notes" => "Catatan",
 			"to try again" => "untuk mencoba lagi",
+			"View product" => "Lihat produk",
+			"New products" => "Produk baru",
+			"Products" => "Produk",
+			"Clear search" => "Hapus pencarian",
+			"Sale" => "Diskon",
+			"Added" => "Ditambahkan",
+			"Previous" => "Sebelumnya",
+			"Next" => "Berikutnya",
 			"to view it" => "untuk melihatnya",
 		);
 		
