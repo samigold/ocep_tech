@@ -1,8 +1,9 @@
-//Storefront behaviour: cart, ordering, search, filters, hero slider and product photos.
+//Storefront behaviour: cart, ordering, search, filters, pages, hero slider and product photos.
 //Store settings come from the "store" object that index.php prints. tSep() is in somefunctions.js.
 
 var cartobject = []
 var currentcategory = ""
+var currentpage = 1
 var calmmotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
 function money(amount){
@@ -294,56 +295,116 @@ $("#orderform").on("submit", function(event){
 	})
 })
 
-/* ---------- Search and categories ---------- */
+/* ---------- Search, categories and pages ---------- */
 
-function filtercategory(category){
+function markcategory(category){
 	currentcategory = category
 	$("button.pill").each(function(){
 		var active = $(this).attr("data-category") == category
 		$(this).toggleClass("active", active).attr("aria-pressed", active)
 	})
-	applyfilters()
 }
 
-//Show the products that match both the category and the search text
-function applyfilters(){
+function marksearch(keyword){
+	$("#quicksearch").val(keyword)
+	$(".searchbox").toggleClass("hastext", keyword != "")
+}
+
+//Show one page of the products that match both the category and the search text
+function showproducts(){
 	var keyword = $("#quicksearch").val().trim().toLowerCase()
 	var cards = $("#allproducts .filmblock")
-	var shown = 0
-	cards.each(function(){
+	var matches = cards.filter(function(){
 		var card = $(this)
 		var category = card.find(".categoryname").text()
 		var text = (category + " " + card.find(".realproducttitle").text() + " " + card.find(".searchtext").text()).toLowerCase()
-		var match = (currentcategory == "" || category == currentcategory) && text.indexOf(keyword) > -1
-		card.toggle(match)
-		if(match)
-			shown++
+		return (currentcategory == "" || category == currentcategory) && text.indexOf(keyword) > -1
 	})
+	var pages = Math.max(1, Math.ceil(matches.length / store.pagesize))
+	currentpage = Math.min(Math.max(currentpage, 1), pages)
+	var first = (currentpage - 1) * store.pagesize
+	
+	cards.hide()
+	matches.slice(first, first + store.pagesize).show()
 	if(cards.length > 0)
-		$("#noproducts").toggle(shown == 0)
+		$("#noproducts").toggle(matches.length == 0)
+	
+	drawpager(pages)
+	$(".pagersummary").prop("hidden", pages < 2)
+		.text((first + 1) + "\u2013" + Math.min(first + store.pagesize, matches.length) + " " + store.labels.of + " " + matches.length)
 }
 
-function quicksearch(){
-	$(".searchbox").toggleClass("hastext", $("#quicksearch").val() != "")
-	applyfilters()
+//Page numbers to show: the first, the last and those around the current one. 0 stands for a gap.
+function pagenumbers(pages){
+	var numbers = []
+	for(var n = 1; n <= pages; n++){
+		if(pages <= 7 || n == 1 || n == pages || Math.abs(n - currentpage) <= 1)
+			numbers.push(n)
+		else if(numbers[numbers.length - 1] != 0)
+			numbers.push(0)
+	}
+	return numbers
 }
 
-//Links such as #filtercat=Laptops and #search=dell
-function readlink(){
-	var parts = location.hash.slice(1).split("=")
-	try{
-		var value = decodeURIComponent(parts.slice(1).join("="))
-	}catch(e){
+function drawpager(pages){
+	var pager = $(".pager").empty().prop("hidden", pages < 2)
+	if(pages < 2)
 		return
+	
+	function arrow(page, label, path){
+		var icon = "<svg viewBox='0 0 24 24' aria-hidden='true'><path d='" + path + "'/></svg>"
+		//At the first and last page the arrow stays in place but is not a link
+		return page < 1 || page > pages ? $("<span class='pagelink off' aria-hidden='true'>").html(icon) : pagelink(page).attr("aria-label", label).html(icon)
 	}
-	if(value == "")
-		return
-	if(parts[0] == "search"){
-		$("#quicksearch").val(value)
-		quicksearch()
-	}else if(parts[0] == "filtercat"){
-		filtercategory(value == "all" ? "" : value)
+	function pagelink(page){
+		return $("<a class='pagelink'>").attr({ href : pageaddress(page), "data-page" : page })
 	}
+	
+	pager.append(arrow(currentpage - 1, store.labels.previouspage, "m14 7-5 5 5 5"))
+	pagenumbers(pages).forEach(function(n){
+		if(n == 0)
+			pager.append($("<span class='pagegap' aria-hidden='true'>").text("\u2026"))
+		else
+			pager.append(pagelink(n).text(n).attr("aria-label", store.labels.page + " " + n).attr("aria-current", n == currentpage ? "page" : null))
+	})
+	pager.append(arrow(currentpage + 1, store.labels.nextpage, "m10 7 5 5-5 5"))
+}
+
+//The address remembers the search or category and the page, for example #filtercat=Laptops&page=2
+function pageaddress(page){
+	var parts = []
+	var keyword = $("#quicksearch").val().trim()
+	if(currentcategory != "")
+		parts.push("filtercat=" + encodeURIComponent(currentcategory))
+	if(keyword != "")
+		parts.push("search=" + encodeURIComponent(keyword))
+	if(page > 1)
+		parts.push("page=" + page)
+	return location.pathname + location.search + (parts.length > 0 ? "#" + parts.join("&") : "")
+}
+
+//Splits only at "&" followed by a known name, because older links can hold a category with a plain "&"
+function readaddress(){
+	var category = "", keyword = "", page = 1
+	location.hash.slice(1).split(/&(?=(?:filtercat|search|page)=)/).forEach(function(part){
+		var name = part.split("=")[0]
+		var value = part.slice(name.length + 1)
+		try{
+			value = decodeURIComponent(value)
+		}catch(e){
+			//Not encoded: use it as it is
+		}
+		if(name == "filtercat")
+			category = value == "all" ? "" : value
+		else if(name == "search")
+			keyword = value
+		else if(name == "page")
+			page = parseInt(value) || 1
+	})
+	markcategory(category)
+	marksearch(keyword)
+	currentpage = page
+	showproducts()
 }
 
 $("#searchform").on("submit", function(event){
@@ -354,16 +415,34 @@ $("#searchform").on("submit", function(event){
 })
 
 if(store.ishome){
-	$("#quicksearch").on("input", quicksearch)
+	$("#quicksearch").on("input", function(){
+		marksearch($(this).val())
+		currentpage = 1
+		showproducts()
+		history.replaceState(null, "", pageaddress(1))
+	})
 	$(".searchclear").on("click", function(){
-		$("#quicksearch").val("").trigger("focus")
-		quicksearch()
+		$("#quicksearch").val("").trigger("input").trigger("focus")
 	})
 	$("button.pill").on("click", function(){
-		filtercategory($(this).attr("data-category"))
+		markcategory($(this).attr("data-category"))
+		currentpage = 1
+		showproducts()
+		history.pushState(null, "", pageaddress(1))
 	})
-	$(window).on("hashchange", readlink)
-	readlink()
+	$(".pager").on("click", "a", function(event){
+		//Leave "open in new tab" to the browser
+		if(event.ctrlKey || event.metaKey || event.shiftKey)
+			return
+		event.preventDefault()
+		currentpage = parseInt($(this).attr("data-page"))
+		history.pushState(null, "", pageaddress(currentpage))
+		showproducts()
+		$("#allproducts")[0].focus({ preventScroll : true })
+		$(".categories")[0].scrollIntoView({ behavior : calmmotion ? "auto" : "smooth" })
+	})
+	$(window).on("popstate", readaddress)
+	readaddress()
 }
 
 /* ---------- Hero slider ---------- */

@@ -144,6 +144,7 @@ $storesettings = array(
 	"decimals" => $deccount,
 	"whatsapp" => $adminwhatsapp,
 	"ishome" => $ishome,
+	"pagesize" => 24, //Products per page
 	"labels" => array(
 		"total" => uilang("Total"),
 		"name" => uilang("Name"),
@@ -153,6 +154,10 @@ $storesettings = array(
 		"remove" => uilang("Remove"),
 		"removeone" => uilang("Remove one"),
 		"addone" => uilang("Add one"),
+		"previouspage" => uilang("Previous page"),
+		"nextpage" => uilang("Next page"),
+		"page" => uilang("Page"),
+		"of" => uilang("of"),
 	),
 );
 
@@ -275,7 +280,7 @@ $storesettings = array(
 				<?php } ?>
 			</nav>
 			
-			<section class="products" id="allproducts" aria-label="<?php echo uilang("Products") ?>">
+			<section class="products" id="allproducts" tabindex="-1" aria-label="<?php echo uilang("Products") ?>">
 				<?php
 				$productcount = 0;
 				$sincewide = 1;
@@ -290,6 +295,10 @@ $storesettings = array(
 				?>
 				<p id="noproducts" role="status"<?php if($productcount > 0) echo ' style="display: none;"' ?>><?php echo $productcount > 0 ? uilang("Nothing found") : uilang("There is no post published") ?></p>
 			</section>
+			
+			<!-- Filled in by storefront.js -->
+			<nav class="pager" aria-label="<?php echo uilang("Pages") ?>" hidden></nav>
+			<p class="pagersummary" role="status" hidden></p>
 			<?php
 		
 		//Product page
