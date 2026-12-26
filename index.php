@@ -649,7 +649,7 @@ if($websitetitle == ""){
 											<div class="lilimage" style="background: url(<?php echo $baseurl . $imagefile ?>) no-repeat center center; background-size: cover; -webkit-background-size: cover; -moz-background-size: cover; -o-background-size: cover;"></div>
 											<div class="lildescr">
 												<div class="shorttext" style="font-size: 18px; font-weight: bold;">
-													<?php echo $row["title"] ?><br><i class="fa fa-angle-double-right"></i> <?php echo $oldprice. $currencysymbol . number_format($saleprice, $deccount) ?>
+													<?php echo $row["title"] ?><br><i class="fa fa-angle-double-right"></i> <?php echo $oldprice. $currencysymbol . $saleprice ?>
 												</div>
 												<div style="padding-left: 14px;">
 													<p><?php echo shorten_text(strip_tags($row["content"]), 75, ' ...', false) ?></p>
