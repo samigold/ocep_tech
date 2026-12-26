@@ -75,10 +75,10 @@ function buybuttons(){
 	<?php
 }
 
-function productcard($row, $wide = false){
+function productcard($row){
 	global $baseurl, $thumbnailmode;
 	?>
-	<article class="filmblock<?php if($wide) echo " wide" ?>" data-product>
+	<article class="filmblock" data-product>
 		<?php productfields($row) ?>
 		<div class="categoryname" hidden><?php echo esc(showCatName($row["catid"])) ?></div>
 		<div class="searchtext" hidden><?php echo esc(strip_tags($row["content"])) ?></div>
@@ -89,7 +89,6 @@ function productcard($row, $wide = false){
 		</a>
 		<div class="cardtext">
 			<h2 class="producttitle"><a href="<?php echo producturl($row) ?>"><?php echo esc($row["title"]) ?></a></h2>
-			<?php if($wide){ ?><p class="cardsummary"><?php echo esc(summary($row["content"], 160)) ?></p><?php } ?>
 			<div class="cardprice"><?php echo pricehtml($row) ?></div>
 			<div class="productoptions" hidden><?php echo esc($row["options"]) ?></div>
 			<?php buybuttons() ?>
@@ -144,7 +143,7 @@ $storesettings = array(
 	"decimals" => $deccount,
 	"whatsapp" => $adminwhatsapp,
 	"ishome" => $ishome,
-	"pagesize" => 24, //Products per page
+	"pagesize" => 24, //Products per page. Use a multiple of 12 to fill every row (4, 3 or 2 across).
 	"labels" => array(
 		"total" => uilang("Total"),
 		"name" => uilang("Name"),
@@ -283,13 +282,9 @@ $storesettings = array(
 			<section class="products" id="allproducts" tabindex="-1" aria-label="<?php echo uilang("Products") ?>">
 				<?php
 				$productcount = 0;
-				$sincewide = 1;
 				$result = mysqli_query($connection, "SELECT * FROM $tableposts ORDER BY id DESC");
 				while($result && $row = mysqli_fetch_assoc($result)){
-					//Discounted products get a double-width card, at most one in every five and never first, where it would repeat the hero
-					$wide = $row["discountprice"] != 0 && $sincewide >= 4;
-					$sincewide = $wide ? 0 : $sincewide + 1;
-					productcard($row, $wide);
+					productcard($row);
 					$productcount++;
 				}
 				?>
