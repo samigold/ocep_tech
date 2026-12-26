@@ -1,4 +1,4 @@
-/* Storefront design. Used by the homepage; product pages still use style.php. */
+/* Storefront design: homepage, product page and cart. The admin panel uses style.php. */
 
 @font-face{
 	font-family: "Hanken Grotesk";
@@ -44,6 +44,7 @@
 	--ink: #0a1214;
 	--display: "Bricolage Grotesque", "Hanken Grotesk", sans-serif;
 	--red: #ff4148;
+	--error: #ff8a8e;
 	--radius: 28px;
 	--gap: 20px;
 	color-scheme: dark;
@@ -109,7 +110,7 @@ svg{ width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 
 	padding: 0 16px 0 12px;
 }
 .brand img{ height: 38px; width: auto; max-width: 120px; object-fit: contain; }
-.brand h1{ font-size: 21px; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand h1, .brand span{ font-family: var(--display); font-weight: 600; font-size: 21px; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .searchbox{
 	display: flex;
@@ -336,6 +337,8 @@ svg{ width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 
 }
 .categories::-webkit-scrollbar{ display: none; }
 .pill{
+	display: grid;
+	place-items: center;
 	flex: none;
 	min-height: 44px;
 	padding: 0 20px;
@@ -345,6 +348,7 @@ svg{ width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 
 	font-weight: 500;
 }
 .pill:hover{ background: var(--raised); }
+.pill.current{ border-color: var(--text); }
 .pill.active{ background: var(--lime); border-color: var(--lime); color: var(--ink); }
 
 /* Products */
@@ -378,7 +382,7 @@ svg{ width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 
 .cardprice .oldprice{ font-size: .56em; }
 .productoptions{ margin-bottom: 10px; }
 .poptionname{ display: block; margin-bottom: 4px; color: var(--muted); font-size: 14px; }
-.productoptions select{ width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); }
+.productoptions select{ width: 100%; height: 46px; padding: 0 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); }
 .addbutton, .stepper{ width: 100%; height: 46px; margin-top: auto; border-radius: 23px; }
 .addbutton{ background: var(--raised); font-weight: 600; transition: background-color .2s, color .2s; }
 .addbutton:hover{ background: var(--text); color: var(--ink); }
@@ -405,27 +409,144 @@ svg{ width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 
 .sitefooter strong{ color: var(--text); font-size: 21px; font-weight: 500; letter-spacing: -.02em; }
 .about{ max-width: 60ch; margin-top: 6px; }
 
-/* Cart overlay: keeps the current layout until the cart is redesigned */
-#cartui, #imagedisplayer{
-	display: none;
-	position: fixed;
-	z-index: 130;
-	inset: 0;
-	padding: 50px;
-	overflow: auto;
-	background: rgba(15, 26, 29, .94);
-	-webkit-backdrop-filter: blur(15px);
-	backdrop-filter: blur(15px);
+/* Product page. Same ring geometry as the hero, centred on the photo. */
+.productpage .categories{ margin-top: 0; }
+.product{ display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 56px; }
+.gallery{
+	--photo: 400px;
+	--ring: 300px;
+	--top: 48px;
+	position: relative;
+	padding: var(--top) 24px 24px;
+	background: radial-gradient(circle at 50% calc(var(--top) + var(--photo) * 2 / 3), #38535a, var(--tile) 70%);
 }
-#cartui h1, #cartui h3{ margin-bottom: 12px; }
-#cartui h1{ font-size: 30px; letter-spacing: -.02em; }
-#cartui hr{ height: 1px; border: 0; margin: 16px 0; opacity: .2; }
-#cartui label{ display: block; margin: 14px 0 6px; font-size: 14px; color: var(--muted); }
-#cartui input, #cartui select, #cartui textarea{ width: 100%; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); }
-#cartui textarea{ min-height: 90px; margin-bottom: 20px; }
-.buybutton{ display: inline-block; cursor: pointer; margin: 5px; padding: 12px 20px; border-radius: 24px; background: var(--raised); font-weight: 600; }
-.buybutton:hover{ background: var(--line); }
-.buybutton:last-child{ background: var(--lime); color: var(--ink); }
+.gallery .ring svg, .gallery .stops{ right: auto; bottom: auto; left: calc(50% - var(--ring)); top: calc(var(--top) + var(--photo) * 2 / 3 - var(--ring)); }
+.galleryphoto{
+	position: relative;
+	z-index: 1;
+	display: block;
+	width: var(--photo);
+	max-width: 100%;
+	margin: 0 auto;
+	aspect-ratio: 3 / 4;
+	border-radius: 24px;
+	overflow: hidden;
+	background: var(--raised);
+	box-shadow: 0 24px 50px -12px rgba(5, 12, 14, .7);
+	cursor: zoom-in;
+}
+.galleryphoto .sale{ left: auto; right: 12px; }
+.galleryphoto img{ width: 100%; height: 100%; object-fit: cover; }
+.thumbs{ position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 28px; }
+.thumb{ width: 60px; height: 76px; border-radius: 14px; overflow: hidden; opacity: .6; transition: opacity .2s; }
+.thumb img{ width: 100%; height: 100%; object-fit: cover; }
+.thumb:hover, .thumb[aria-current=true]{ opacity: 1; }
+.thumb[aria-current=true]{ box-shadow: 0 0 0 2px var(--text); }
+
+.productinfo{ min-width: 0; padding-top: 32px; }
+a.tag:hover{ color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.productinfo h1{ margin: 10px 0 0; font-size: clamp(34px, 3.7vw, 54px); font-weight: 700; line-height: 1.02; letter-spacing: -.035em; overflow-wrap: break-word; }
+.productinfo .slideprice{ margin: 0 0 24px; }
+.productinfo .productoptions{ max-width: 420px; margin-bottom: 14px; }
+.buybar{ display: flex; gap: 10px; max-width: 420px; }
+.buybar .addbutton, .buybar .stepper{ flex: 1; height: 56px; margin: 0; border-radius: 28px; }
+.buybar .addbutton{ background: var(--lime); color: var(--ink); font-size: 17px; }
+.buybar .addbutton:hover{ background: var(--text); }
+.buybar .stepper button{ width: 50px; height: 50px; }
+.buybarprice{ display: none; }
+.viewcart{ flex: 1; height: 56px; border: 1px solid var(--line); border-radius: 28px; background: var(--raised); font-weight: 600; }
+.viewcart:hover{ background: var(--line); }
+
+/* Descriptions are pasted into the admin editor, often with dark text colours */
+.description{ margin-top: 32px; max-width: 62ch; line-height: 1.6; overflow-wrap: anywhere; }
+.description *{ color: inherit !important; background: none !important; max-width: 100%; }
+.description > * + *{ margin-top: 12px; }
+.description img{ height: auto; border-radius: 14px; }
+.description a{ text-decoration: underline; }
+.description table{ display: block; overflow-x: auto; }
+.posted{ margin-top: 20px; color: var(--muted); font-size: 14px; }
+
+.sharelist{ display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.sharelist .resp-sharing-button{ display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 50%; background: var(--raised); font-size: 0; transition: background-color .2s, color .2s; }
+.sharelist a:hover .resp-sharing-button{ background: var(--text); color: var(--ink); }
+.sharelist svg{ display: block; width: 18px; height: 18px; fill: currentColor; stroke: none; }
+.sharelist a{ border-radius: 50%; }
+/* The white box appears only once Facebook has loaded the comments */
+.comments{ margin-top: 32px; }
+.comments:has([fb-xfbml-state=rendered]){ padding: 14px; border-radius: 20px; background: #fff; }
+
+.sectiontitle{ margin: 64px 0 20px; font-size: 30px; letter-spacing: -.025em; }
+.notfound{ display: grid; justify-items: center; gap: 24px; padding: 80px 24px; text-align: center; }
+
+@media (min-width: 1101px) and (min-height: 820px){
+	.gallery{ position: sticky; top: 100px; }
+}
+
+/* Dialogs */
+dialog{ border: 0; padding: 0; color: inherit; }
+html:has(dialog[open]){ overflow: hidden; }
+.roundbutton{ display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--text); color: var(--ink); }
+
+/* Cart */
+#cartui{ width: min(480px, 100%); max-width: none; height: 100%; max-height: none; margin: 0 0 0 auto; background: var(--tile); overflow: hidden; }
+#cartui::backdrop, #photoviewer::backdrop{ background: rgba(8, 15, 17, .72); }
+.cartpanel{ display: flex; flex-direction: column; height: 100%; }
+.carthead{ display: flex; align-items: center; justify-content: space-between; padding: 20px 20px 16px 28px; }
+.carthead h2{ font-size: 28px; font-weight: 700; letter-spacing: -.03em; }
+.cartbody{ flex: 1; min-height: 0; overflow-y: auto; padding: 4px 28px 40px; overscroll-behavior: contain; scroll-padding-bottom: 50px; }
+.cartempty{ display: none; }
+.isempty .cartempty{ display: grid; justify-items: start; gap: 24px; }
+.cartempty p{ font-size: 18px; color: var(--muted); }
+.isempty .cartfilled, .isempty .cartfoot{ display: none; }
+
+#cartitems{ margin: 0; padding: 0; list-style: none; }
+.cartitem{ display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.cartitem img{ width: 72px; height: 96px; border-radius: 14px; object-fit: cover; background: var(--raised); }
+.cartitem h3{ font-family: inherit; font-size: 16px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.itemprice{ color: var(--muted); font-size: 14px; }
+.itemrow{ display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.itemrow .stepper{ width: 118px; height: 44px; margin: 0; }
+.itemrow .stepper button{ width: 38px; height: 38px; }
+.itemrow .price{ margin-left: auto; font-size: 19px; white-space: nowrap; }
+.removeitem{ display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; border-radius: 50%; color: var(--muted); }
+.removeitem:hover{ color: var(--red); }
+.clearcart{ min-height: 44px; margin-top: 6px; color: var(--muted); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.clearcart:hover{ color: var(--text); }
+
+#orderform h3{ margin-top: 20px; font-size: 21px; letter-spacing: -.02em; }
+.field{ margin-top: 14px; }
+.field label{ display: block; margin-bottom: 6px; color: var(--muted); font-size: 14px; }
+.field input, .field select, .field textarea{ display: block; width: 100%; min-height: 50px; padding: 12px 16px; border: 1px solid #5d767d; border-radius: 14px; background: var(--raised); }
+.field textarea{ resize: vertical; }
+.field [aria-invalid=true]{ border-color: var(--error); }
+.fielderror{ margin-top: 6px; color: var(--error); font-size: 14px; }
+
+/* The ring again, as a short arc above the total */
+.cartfoot{ position: relative; padding: 14px 28px 24px; background: var(--raised); }
+.cartarc{ position: absolute; left: 0; bottom: calc(100% - 1px); width: 100%; height: 26px; overflow: visible; pointer-events: none; }
+.cartarc path{ fill: none; stroke: var(--lime); vector-effect: non-scaling-stroke; }
+.cartarc .arcfill{ fill: var(--raised); stroke: none; }
+.cartarc .arcline{ stroke-width: 2.5px; }
+.cartarc .arcglow{ stroke-width: 16px; opacity: .28; filter: blur(5px); }
+.carttotal{ display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; }
+.carttotal strong{ font-size: 36px; line-height: 1.1; }
+.cartfoot .cta{ width: 100%; justify-content: space-between; font-size: 17px; }
+
+/* Full-size product photo */
+#photoviewer{ width: 100%; max-width: none; height: 100%; max-height: none; background: none; overflow: hidden; }
+#photoviewer[open]{ display: grid; place-items: center; }
+#photoviewer img{ max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); border-radius: 20px; }
+#photoviewer .roundbutton{ position: absolute; top: 20px; right: 20px; z-index: 1; }
+
+@media (prefers-reduced-motion: no-preference){
+	#cartui[open]{ animation: slidein .32s cubic-bezier(.2, .8, .2, 1); }
+	#cartui.closing{ animation: slideout .2s ease-in forwards; }
+	dialog[open]::backdrop{ animation: appear .25s; }
+	#photoviewer[open] img{ animation: appear .2s; }
+	.galleryphoto{ animation: rise .65s .1s cubic-bezier(.2, .8, .2, 1) both; }
+}
+@keyframes slidein{ from{ transform: translateX(100%); } }
+@keyframes slideout{ to{ transform: translateX(100%); } }
 
 @media (max-width: 1200px){
 	.hero{ --photo: 290px; --ring: 218px; }
@@ -433,6 +554,9 @@ svg{ width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 
 }
 
 @media (max-width: 1100px){
+	.product{ gap: 32px; }
+	.gallery{ --photo: 300px; --ring: 218px; --top: 36px; }
+	.suggestions .filmblock:nth-child(4){ display: none; }
 	.hero{ grid-template-columns: minmax(0, 1fr); }
 	.heroslider{ margin-bottom: var(--drop); }
 	.hero{ margin-bottom: 0; }
@@ -444,6 +568,8 @@ svg{ width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 
 }
 
 @media (max-width: 900px){
+	.product{ grid-template-columns: minmax(0, 1fr); gap: 8px; }
+	.gallery{ --photo: 360px; --ring: 266px; }
 	.hero{ --photo: 270px; --ring: 200px; --right: 28px; }
 	.slide{ min-height: 460px; padding: 30px var(--right) 0 30px; }
 }
@@ -479,8 +605,33 @@ svg{ width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 
 	.wide .producttitle{ font-size: 21px; }
 	.wide .cardsummary{ display: none; }
 	.wide .cardprice{ font-size: clamp(23px, 7.4vw, 29px); }
+	.gallery{ --photo: min(56vw, 260px); --ring: min(37.5vw, 176px); --top: 28px; padding: var(--top) 12px 16px; }
+	.thumbs{ margin-top: 24px; }
+	.suggestions .filmblock:nth-child(4){ display: flex; }
+	.productinfo{ padding: 12px 8px 0; }
+	.productinfo h1{ font-size: 36px; }
+	.sectiontitle{ margin: 40px 4px 14px; font-size: 25px; }
+	/* Buying stays within thumb reach */
+	.productpage{ padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+	.buybar{ position: fixed; z-index: 90; left: 0; right: 0; bottom: 0; align-items: center; max-width: none; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--raised); border-top: 1px solid var(--line); }
+	.buybarprice{ display: block; flex: 1; font-size: 22px; white-space: nowrap; }
+	.buybar .addbutton, .buybar .stepper, .viewcart{ flex: 1.2; height: 50px; min-width: 0; }
+	.buybar .stepper button{ width: 42px; height: 42px; }
+	.carthead{ padding: 14px 14px 12px 20px; }
+	.cartbody{ padding: 4px 20px 36px; }
+	.cartfoot{ padding: 10px 20px calc(16px + env(safe-area-inset-bottom)); }
+	.cartarc{ height: 20px; }
+	.carttotal strong{ font-size: 30px; }
 	.sitefooter{ flex-direction: column; align-items: flex-start; padding: 22px; margin-top: 28px; }
-	#cartui{ padding: 16px 12px; }
+}
+
+@media (max-width: 350px){
+	.cartitem{ grid-template-columns: 56px minmax(0, 1fr); gap: 12px; }
+	.cartitem img{ width: 56px; height: 75px; }
+	.itemrow{ gap: 6px; }
+	.itemrow .stepper{ width: 100px; }
+	.itemrow .stepper button{ width: 34px; }
+	.itemrow .price{ font-size: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce){
