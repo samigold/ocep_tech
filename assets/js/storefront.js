@@ -609,8 +609,14 @@ if(store.ishome){
 
 /* ---------- Rows that scroll sideways ---------- */
 
+var autoslide = !calmmotion
+
 $(".productrow, .hero").each(function(){
 	var row = $(this)
+	var hero = row.hasClass("hero")
+	var wait = hero ? 5000 : 7000
+	var nextslide = Date.now() + wait
+	var onscreen = false
 	var track = row.find(".track")[0]
 	function showarrows(){
 		var end = track.scrollWidth - track.clientWidth
@@ -624,6 +630,40 @@ $(".productrow, .hero").each(function(){
 	track.addEventListener("scroll", showarrows, { passive : true })
 	new ResizeObserver(showarrows).observe(track)
 	showarrows()
+	
+	//Move on by itself: the slider one photo, a row one product, and back to the start after the last
+	new IntersectionObserver(function(entries){
+		onscreen = entries[entries.length - 1].isIntersecting
+		nextslide = Date.now() + wait
+	}, { threshold : .5 }).observe(track)
+	
+	//Someone who uses the row gets extra time before it moves again
+	row.on("pointerdown keydown wheel touchmove", function(){
+		nextslide = Date.now() + 10000
+	})
+	
+	function inuse(){
+		return (matchMedia("(hover: hover)").matches && row[0].matches(":hover")) || row[0].querySelector(":focus-visible, select:focus")
+	}
+	
+	setInterval(function(){
+		if(!autoslide || !onscreen || document.hidden || document.querySelector("dialog[open]") || inuse()){
+			nextslide = Math.max(nextslide, Date.now() + 2000)
+			return
+		}
+		var end = track.scrollWidth - track.clientWidth
+		if(Date.now() < nextslide || end < 3)
+			return
+		nextslide = Date.now() + wait
+		var step = track.children[1].offsetLeft - track.children[0].offsetLeft
+		track.scrollTo({ left : track.scrollLeft > end - 2 ? 0 : track.scrollLeft + step, behavior : "smooth" })
+	}, 500)
+})
+
+//The pause button stops every slider and row on the page
+$(".pausebutton").toggle(!calmmotion).on("click", function(){
+	autoslide = !autoslide
+	$(this).toggleClass("paused", !autoslide).attr("aria-label", autoslide ? store.labels.pause : store.labels.play)
 })
 
 /* ---------- Product photos ---------- */

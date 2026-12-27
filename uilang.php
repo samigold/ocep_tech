@@ -189,6 +189,8 @@
 			"Cart" => "Keranjang",
 			"Recently viewed" => "Terakhir dilihat",
 			"Products you open will show up here" => "Produk yang Anda buka akan muncul di sini",
+			"Pause slider" => "Jeda slider",
+			"Play slider" => "Putar slider",
 			"Clear search" => "Hapus pencarian",
 			"Sale" => "Diskon",
 			"to view it" => "untuk melihatnya",
