@@ -63,10 +63,9 @@ function productfields($row){
 	<?php
 }
 
-//"Add to Cart", which turns into - 1 + once the product is in the cart
-function buybuttons(){
+//- 1 +, shown once the product is in the cart
+function stepper(){
 	?>
-	<button type="button" class="addbutton"><?php echo uilang("Add to Cart") ?></button>
 	<div class="stepper" role="group" aria-label="<?php echo uilang("Quantity") ?>" style="display: none;">
 		<button type="button" class="stepdown" aria-label="<?php echo uilang("Remove one") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
 		<span class="stepcount" aria-live="polite">1</span>
@@ -75,29 +74,105 @@ function buybuttons(){
 	<?php
 }
 
+//Specifications mentioned in the product's name or description. Anything not mentioned is left out.
+function specs($row){
+	$text = plain(strip_tags(str_replace("<", " <", $row["title"] . " | " . $row["content"])));
+	$found = array();
+	if(preg_match('/\b([1-3]\d(?:\.\d)?)\s*-?\s*(?:inch(?:es)?\b|["\x{201D}\x{2033}])/iu', $text, $match))
+		$found[] = array("display", $match[1] . "-inch", uilang("Display"));
+	if(preg_match('/\b(?:Core\s+(?:i[3579]|Ultra\s+\d)|Ryzen\s+\d|Celeron|Pentium|Xeon|i[3579]|Apple\s+M\d)\b/i', $text, $match))
+		$found[] = array("processor", preg_match('/^i\d$/i', $match[0]) ? "Core " . strtolower($match[0]) : $match[0], uilang("Processor"));
+	if(preg_match('/\b(\d{1,3})\s*GB\s*(?:DDR\d\w*\s*)?(?:RAM|memory)\b/i', $text, $match))
+		$found[] = array("memory", $match[1] . "GB", uilang("Memory"));
+	if(preg_match('/\b(\d{3,4}\s*GB|\d\s*TB)\s*(?:NVMe\s*|M\.2\s*|PCIe\s*)*(SSD|HDD|eMMC|storage|ROM)\b/i', $text, $match))
+		$found[] = array("storage", str_replace(" ", "", $match[1]), ctype_lower($match[2]) || strtoupper($match[2]) == "ROM" ? uilang("Storage") : strtoupper($match[2]));
+	return $found;
+}
+
+function specicon($name){
+	$paths = array(
+		"display" => '<rect x="3" y="5" width="18" height="13" rx="1.5"/><path d="M8 21h8"/>',
+		"processor" => '<rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M10 10h4v4h-4zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
+		"memory" => '<path d="M3 7h18v10h-3v-2h-2v2H8v-2H6v2H3zM8 10v2M12 10v2M16 10v2"/>',
+		"storage" => '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 14h16M8 17h.01M12 17h4"/>',
+	);
+	return '<svg viewBox="0 0 24 24" aria-hidden="true">' . $paths[$name] . '</svg>';
+}
+
+function speclist($row, $limit){
+	$specs = array_slice(specs($row), 0, $limit);
+	if(count($specs) == 0)
+		return;
+	echo '<ul class="specs">';
+	foreach($specs as $spec)
+		echo "<li>" . specicon($spec[0]) . "<span><strong>" . esc($spec[1]) . "</strong> <small>" . esc($spec[2]) . "</small></span></li>";
+	echo "</ul>";
+}
+
+//"Save" label for discounted products
+function savelabel($row){
+	if($row["discountprice"] != 0 && $row["discountprice"] < $row["normalprice"])
+		echo '<span class="sale">' . uilang("Save") . " " . money($row["normalprice"] - $row["discountprice"]) . "</span>";
+}
+
+function categoryurl($category){
+	global $baseurl;
+	return $baseurl . "#filtercat=" . rawurlencode(plain($category));
+}
+
 function productcard($row){
 	global $baseurl, $thumbnailmode;
+	$category = showCatName($row["catid"]);
 	?>
-	<article class="filmblock" data-product>
+	<article class="filmblock" data-product data-price="<?php echo (float)saleprice($row) ?>"<?php if($row["discountprice"] != 0) echo " data-sale" ?>>
 		<?php productfields($row) ?>
-		<div class="categoryname" hidden><?php echo esc(showCatName($row["catid"])) ?></div>
+		<div class="categoryname" hidden><?php echo esc($category) ?></div>
 		<div class="searchtext" hidden><?php echo esc(strip_tags($row["content"])) ?></div>
 		
-		<a class="cardphoto" href="<?php echo producturl($row) ?>" tabindex="-1" aria-hidden="true">
-			<img data-photo<?php if($thumbnailmode == "1") echo ' class="stretched"' ?> src="<?php echo $baseurl . esc(productimage($row)) ?>" alt="" loading="lazy">
-			<?php if($row["discountprice"] != 0){ ?><span class="sale"><?php echo uilang("Sale") ?></span><?php } ?>
-		</a>
-		<div class="cardtext">
-			<h2 class="producttitle"><a href="<?php echo producturl($row) ?>"><?php echo esc($row["title"]) ?></a></h2>
-			<div class="cardprice"><?php echo pricehtml($row) ?></div>
-			<div class="productoptions" hidden><?php echo esc($row["options"]) ?></div>
-			<?php buybuttons() ?>
+		<div class="cardmedia">
+			<a class="cardphoto" href="<?php echo producturl($row) ?>" tabindex="-1" aria-hidden="true">
+				<img data-photo<?php if($thumbnailmode == "1") echo ' class="stretched"' ?> src="<?php echo $baseurl . esc(productimage($row)) ?>" alt="" loading="lazy">
+				<?php savelabel($row) ?>
+			</a>
+			<button type="button" class="addbutton" aria-label="<?php echo uilang("Add to Cart") . ": " . esc($row["title"]) ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.500l2.2 11h10l2-8H6.3"/><circle cx="9" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/></svg></button>
+			<?php stepper() ?>
 		</div>
+		<div class="cardtext">
+			<span class="vendor"><?php echo esc($category) ?></span>
+			<div class="cardline">
+				<h3 class="producttitle"><a href="<?php echo producturl($row) ?>"><?php echo esc($row["title"]) ?></a></h3>
+				<div class="cardprice"><?php echo pricehtml($row) ?></div>
+			</div>
+			<div class="productoptions" hidden><?php echo esc($row["options"]) ?></div>
+		</div>
+		<?php speclist($row, 2) ?>
 	</article>
 	<?php
 }
 
-$arrowicon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>';
+//A titled row of products that scrolls sideways
+function productrow($title, $rows, $link){
+	?>
+	<section class="productrow homeonly">
+		<div class="rowhead">
+			<h2><?php echo esc($title) ?></h2>
+			<div class="arrows">
+				<button type="button" data-scroll="-1" aria-label="<?php echo uilang("Previous") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5"/></svg></button>
+				<button type="button" data-scroll="1" aria-label="<?php echo uilang("Next") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 7 5 5-5 5"/></svg></button>
+			</div>
+		</div>
+		<div class="track">
+			<?php
+			foreach($rows as $row)
+				productcard($row);
+			?>
+		</div>
+		<a class="button outline viewall" href="<?php echo esc($link) ?>"><?php echo uilang("View all") ?><span class="visuallyhidden">: <?php echo esc($title) ?></span></a>
+	</section>
+	<?php
+}
+
+$arrowicon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 $closeicon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
 
 if($websitetitle == ""){
@@ -154,6 +229,9 @@ $storesettings = array(
 		"removeone" => uilang("Remove one"),
 		"addone" => uilang("Add one"),
 		"previouspage" => uilang("Previous page"),
+		"allproducts" => uilang("All products"),
+		"results" => uilang("Results for"),
+		"products" => uilang("products"),
 		"nextpage" => uilang("Next page"),
 		"page" => uilang("Page"),
 		"of" => uilang("of"),
@@ -174,188 +252,262 @@ $storesettings = array(
 		<meta property="og:image" content="<?php echo $baseurl . esc($sharepicture) ?>">
 		<link rel="shortcut icon" href="<?php echo $baseurl ?>favicon.ico" type="image/x-icon">
 		<link rel="icon" href="<?php echo $baseurl ?>favicon.ico" type="image/x-icon">
-		<?php if($ishome){ ?>
-		<link rel="stylesheet" href="<?php echo $baseurl ?>slick/slick.css">
-		<?php } ?>
 		<link rel="stylesheet" href="<?php echo $baseurl ?>assets/css/storefront.css?v=<?php echo filemtime(__DIR__ . "/assets/css/storefront.css") ?>">
+		<?php if($ishome){ ?>
+		<script>if(/(filtercat|search|page)=/.test(location.hash)) document.documentElement.classList.add("browsing")</script>
+		<?php } ?>
 	</head>
 	<body<?php if($product) echo ' class="productpage"' ?>>
-		<header class="topbar">
-			<a class="brand" href="<?php echo $baseurl ?>">
-				<img src="<?php echo $baseurl . esc($currentlogo) ?>" alt="">
-				<?php echo $ishome ? "<h1>" . esc($websitetitle) . "</h1>" : "<span>" . esc($websitetitle) . "</span>" ?>
-			</a>
-			<form class="searchbox" role="search" id="searchform">
-				<input type="search" id="quicksearch" placeholder="<?php echo uilang("Search") ?>..." aria-label="<?php echo uilang("Search") ?>" autocomplete="off">
-				<button type="<?php echo $ishome ? "button" : "submit" ?>" class="searchclear" aria-label="<?php echo $ishome ? uilang("Clear search") : uilang("Search") ?>">
-					<svg class="icon-search" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-					<svg class="icon-clear" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
-				</button>
-			</form>
-			<button type="button" id="cartbutton" aria-haspopup="dialog" aria-label="<?php echo uilang("Shopping Cart") ?>">
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 12H4L5 8Z"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></svg>
-				<span id="cartcount" aria-live="polite">0</span>
-			</button>
-		</header>
-		
-		<main>
 		<?php
-		
 		$categories = array();
 		$result = mysqli_query($connection, "SELECT * FROM $tablecategories ORDER BY category ASC");
 		if($result)
 			$categories = mysqli_fetch_all($result, MYSQLI_ASSOC);
+		$whatsappurl = "https://wa.me/" . rawurlencode($adminwhatsapp);
+		$navlimit = 7;
+		?>
+		<a class="skiplink" href="#main"><?php echo uilang("Skip to content") ?></a>
 		
-		//Homepage
-		if($ishome){
-			if($enablerecentpostsliders){
-				$newest = array();
-				$result = mysqli_query($connection, "SELECT * FROM $tableposts ORDER BY id DESC LIMIT 5");
-				if($result)
-					$newest = mysqli_fetch_all($result, MYSQLI_ASSOC);
-				$slides = array_slice($newest, 0, 3);
-				$sidetiles = array_slice($newest, 3);
-				
-				if(count($slides) > 0){
-					?>
-					<section class="hero<?php if(count($sidetiles) == 0) echo " hero-wide" ?>" aria-label="<?php echo uilang("New products") ?>">
-						<div class="tile heroslider">
-							<div class="ring" aria-hidden="true">
-								<svg viewBox="0 0 200 200"><circle class="ringglow" cx="100" cy="100" r="99" pathLength="100"/><circle class="ringline" cx="100" cy="100" r="99" pathLength="100"/></svg>
-							</div>
-							<div id="firstthree">
-								<?php
-								foreach($slides as $row){
-									?>
-									<div>
-										<article class="slide">
-											<div class="slidetext">
-												<span class="tag"><?php echo esc(showCatName($row["catid"])) ?></span>
-												<h2><?php echo esc($row["title"]) ?></h2>
-												<p><?php echo esc(summary($row["content"], 110)) ?></p>
-												<div class="slideprice"><?php echo pricehtml($row) ?></div>
-												<a class="cta" href="<?php echo $baseurl ?>?post=<?php echo urlencode($row["postid"]) ?>"><?php echo uilang("View product") ?><span><?php echo $arrowicon ?></span></a>
-											</div>
-											<div class="slidephoto"><img src="<?php echo $baseurl . esc(productimage($row)) ?>" alt=""></div>
-										</article>
-									</div>
-									<?php
-								}
-								?>
-							</div>
-							<?php if(count($slides) > 1){ ?>
-							<div class="stops" data-count="<?php echo count($slides) ?>">
-								<?php foreach($slides as $n => $row){ ?>
-								<button type="button" class="stop" aria-label="<?php echo esc($row["title"]) ?>" aria-current="<?php echo $n == 0 ? "true" : "false" ?>"></button>
-								<?php } ?>
-								<span class="knob" aria-hidden="true">01</span>
-							</div>
-							<?php } ?>
-						</div>
-						<?php if(count($sidetiles) > 0){ ?>
-						<div class="sidetiles">
-							<?php foreach($sidetiles as $row){ ?>
-							<a class="tile sidetile" href="<?php echo $baseurl ?>?post=<?php echo urlencode($row["postid"]) ?>">
-								<img src="<?php echo $baseurl . esc(productimage($row)) ?>" alt="">
-								<span class="roundarrow"><?php echo $arrowicon ?></span>
-								<div class="sidetext">
-									<h2><?php echo esc($row["title"]) ?></h2>
-									<div><?php echo pricehtml($row) ?></div>
-								</div>
-							</a>
-							<?php } ?>
-						</div>
-						<?php } ?>
-					</section>
-					<?php
-				}
-			}
-			?>
+		<div class="announcement"><p><?php echo uilang("Order on WhatsApp: add products to your cart and send us your order") ?></p></div>
+		
+		<header class="topbar">
+			<button type="button" class="iconbutton menubutton" id="menubutton" aria-haspopup="dialog" aria-label="<?php echo uilang("Menu") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h11M3 18h15"/></svg></button>
 			
-			<nav class="categories" aria-label="<?php echo uilang("Categories") ?>">
-				<button type="button" class="pill active" aria-pressed="true" data-category=""><?php echo uilang("All") ?></button>
-				<?php foreach($categories as $row){ ?>
-				<button type="button" class="pill" aria-pressed="false" data-category="<?php echo esc($row["category"]) ?>"><?php echo esc($row["category"]) ?></button>
+			<a class="brand" href="<?php echo $baseurl ?>">
+				<img src="<?php echo $baseurl . esc($currentlogo) ?>" alt="">
+				<span><?php echo esc($websitetitle) ?></span>
+			</a>
+			
+			<nav class="mainnav" aria-label="<?php echo uilang("Categories") ?>">
+				<?php foreach(array_slice($categories, 0, $navlimit) as $row){ ?>
+				<a href="<?php echo categoryurl($row["category"]) ?>" data-category="<?php echo esc($row["category"]) ?>"<?php if($product && $row["id"] == $product["catid"]) echo ' class="current"' ?>><?php echo esc($row["category"]) ?></a>
+				<?php } ?>
+				<?php if(count($categories) > $navlimit){ ?>
+				<details class="morenav">
+					<summary><?php echo uilang("More") ?><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+					<div>
+						<?php foreach(array_slice($categories, $navlimit) as $row){ ?>
+						<a href="<?php echo categoryurl($row["category"]) ?>" data-category="<?php echo esc($row["category"]) ?>"><?php echo esc($row["category"]) ?></a>
+						<?php } ?>
+					</div>
+				</details>
 				<?php } ?>
 			</nav>
 			
-			<section class="products" id="allproducts" tabindex="-1" aria-label="<?php echo uilang("Products") ?>">
-				<?php
-				$productcount = 0;
-				$result = mysqli_query($connection, "SELECT * FROM $tableposts ORDER BY id DESC");
-				while($result && $row = mysqli_fetch_assoc($result)){
-					productcard($row);
-					$productcount++;
-				}
-				?>
-				<p id="noproducts" role="status"<?php if($productcount > 0) echo ' style="display: none;"' ?>><?php echo $productcount > 0 ? uilang("Nothing found") : uilang("There is no post published") ?></p>
-			</section>
+			<div class="tools">
+				<button type="button" class="iconbutton" id="searchbutton" aria-expanded="false" aria-controls="searchform" aria-label="<?php echo uilang("Search") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg></button>
+				<button type="button" class="iconbutton" id="cartbutton" aria-haspopup="dialog" aria-label="<?php echo uilang("Shopping Cart") ?>">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2.500l2.2 11h10l2-8H6.3"/><circle cx="9" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/></svg>
+					<span id="cartcount" aria-live="polite">0</span>
+				</button>
+			</div>
 			
-			<!-- Filled in by storefront.js -->
-			<nav class="pager" aria-label="<?php echo uilang("Pages") ?>" hidden></nav>
-			<p class="pagersummary" role="status" hidden></p>
+			<form class="searchbox" role="search" id="searchform" hidden>
+				<input type="search" id="quicksearch" placeholder="<?php echo uilang("Search") ?>..." aria-label="<?php echo uilang("Search") ?>" autocomplete="off">
+				<button type="submit" class="button"><?php echo uilang("Search") ?></button>
+				<button type="button" class="iconbutton searchclose" aria-label="<?php echo uilang("Close") ?>"><?php echo $closeicon ?></button>
+			</form>
+		</header>
+		
+		<main id="main">
+		<?php
+		
+		//Homepage. Categories, search results and later pages show only the product list; the parts marked "homeonly" are hidden.
+		if($ishome){
+			$products = array();
+			$result = mysqli_query($connection, "SELECT * FROM $tableposts ORDER BY id DESC");
+			if($result)
+				$products = mysqli_fetch_all($result, MYSQLI_ASSOC);
+			?>
+			<section class="intro homeonly">
+				<div class="introtext">
+					<h1><?php echo esc($websitetitle) ?></h1>
+					<?php if(trim((string)$about) != ""){ ?>
+					<div class="about"><?php echo $about ?></div>
+					<?php } ?>
+					<div class="introbuttons">
+						<a class="button" href="<?php echo $baseurl ?>#filtercat=all"><?php echo uilang("Shop all products") ?><?php echo $arrowicon ?></a>
+						<a class="button outline" href="<?php echo $whatsappurl ?>" target="_blank" rel="noopener"><?php echo uilang("Chat on WhatsApp") ?></a>
+					</div>
+				</div>
+				<?php if($enablerecentpostsliders && count($products) > 0){ ?>
+				<div class="hero" role="region" aria-label="<?php echo uilang("New products") ?>">
+					<div class="track">
+						<?php foreach(array_slice($products, 0, 3) as $row){ ?>
+						<a class="slide" href="<?php echo producturl($row) ?>">
+							<img src="<?php echo $baseurl . esc(productimage($row)) ?>" alt="">
+							<span class="slidetext">
+								<span class="vendor"><?php echo uilang("New") ?></span>
+								<strong><?php echo esc($row["title"]) ?></strong>
+								<span><?php echo pricehtml($row) ?></span>
+							</span>
+						</a>
+						<?php } ?>
+					</div>
+					<div class="arrows">
+						<button type="button" data-scroll="-1" aria-label="<?php echo uilang("Previous") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5"/></svg></button>
+						<button type="button" data-scroll="1" aria-label="<?php echo uilang("Next") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 7 5 5-5 5"/></svg></button>
+					</div>
+				</div>
+				<?php } ?>
+			</section>
+			<?php
+			
+			//Rows of discounted products and of the categories with the most products
+			$deals = array();
+			$bycategory = array();
+			foreach($products as $row){
+				if($row["discountprice"] != 0 && $row["discountprice"] < $row["normalprice"])
+					$deals[] = $row;
+				$bycategory[$row["catid"]][] = $row;
+			}
+			if(count($deals) >= 3)
+				productrow(uilang("Deals"), array_slice($deals, 0, 10), $baseurl . "#filtercat=all&sale=1");
+			
+			uasort($bycategory, function($a, $b){
+				return count($b) - count($a);
+			});
+			$categorynames = array_column($categories, "category", "id");
+			$rowsshown = 0;
+			foreach($bycategory as $catid => $rows){
+				if($rowsshown == 3 || count($rows) < 4)
+					break;
+				if(!isset($categorynames[$catid]))
+					continue;
+				productrow($categorynames[$catid], array_slice($rows, 0, 10), categoryurl($categorynames[$catid]));
+				$rowsshown++;
+			}
+			
+			if(count($categories) > 1){
+				?>
+				<div class="marquee homeonly" aria-hidden="true"><div>
+					<?php
+					for($n = 0; $n < 2; $n++){
+						echo "<span>";
+						for($m = 0; $m < max(1, ceil(8 / count($categories))); $m++)
+							foreach($categories as $row)
+								echo esc($row["category"]) . " <i></i> ";
+						echo "</span>";
+					}
+					?>
+				</div></div>
+				<?php
+			}
+			?>
+			
+			<section class="collection" id="collection">
+				<div class="collectionhead">
+					<div class="watermark" aria-hidden="true"></div>
+					<nav class="breadcrumbs" aria-label="<?php echo uilang("Breadcrumbs") ?>">
+						<a href="<?php echo $baseurl ?>"><?php echo uilang("Home") ?></a>
+						<a href="<?php echo $baseurl ?>#filtercat=all"><?php echo uilang("All products") ?></a>
+						<span id="crumb"></span>
+					</nav>
+					<h2 id="collectiontitle"><?php echo uilang("All products") ?></h2>
+				</div>
+				
+				<div class="toolbar">
+					<button type="button" class="button outline" id="filterbutton" aria-expanded="false" aria-controls="filters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h9M18 8h3M3 16h3M12 16h9"/><circle cx="15" cy="8" r="3"/><circle cx="9" cy="16" r="3"/></svg><?php echo uilang("Filters") ?><span id="filtercount" hidden></span></button>
+					<p class="found" role="status"></p>
+					<label class="sort"><span><?php echo uilang("Sort by") ?>:</span>
+						<select id="sort">
+							<option value=""><?php echo uilang("Newest first") ?></option>
+							<option value="low"><?php echo uilang("Price, low to high") ?></option>
+							<option value="high"><?php echo uilang("Price, high to low") ?></option>
+							<option value="name"><?php echo uilang("Name, A to Z") ?></option>
+						</select>
+					</label>
+				</div>
+				<form id="filters" hidden>
+					<div class="field"><label for="filtercategory"><?php echo uilang("Category") ?></label>
+						<select id="filtercategory">
+							<option value=""><?php echo uilang("All products") ?></option>
+							<?php foreach($categories as $row){ ?>
+							<option value="<?php echo esc($row["category"]) ?>"><?php echo esc($row["category"]) ?></option>
+							<?php } ?>
+						</select>
+					</div>
+					<div class="field"><label for="minprice"><?php echo uilang("Lowest price") ?></label><input type="number" id="minprice" min="0" step="any" inputmode="decimal"></div>
+					<div class="field"><label for="maxprice"><?php echo uilang("Highest price") ?></label><input type="number" id="maxprice" min="0" step="any" inputmode="decimal"></div>
+					<label class="check"><input type="checkbox" id="saleonly"> <?php echo uilang("On sale only") ?></label>
+					<button type="button" class="textbutton" id="clearfilters"><?php echo uilang("Clear filters") ?></button>
+				</form>
+				
+				<div class="products" id="allproducts" tabindex="-1" role="region" aria-label="<?php echo uilang("Products") ?>">
+					<?php
+					foreach($products as $row)
+						productcard($row);
+					?>
+				</div>
+				<p id="noproducts"<?php if(count($products) > 0) echo ' style="display: none;"' ?>><?php echo count($products) > 0 ? uilang("Nothing found") : uilang("There is no post published") ?></p>
+				
+				<!-- Filled in by storefront.js -->
+				<nav class="pager" aria-label="<?php echo uilang("Pages") ?>" hidden></nav>
+				<p class="pagersummary" hidden></p>
+			</section>
 			<?php
 		
 		//Product page
 		}else{
-			?>
-			<nav class="categories" aria-label="<?php echo uilang("Categories") ?>">
-				<a class="pill" href="<?php echo $baseurl ?>#filtercat=all"><?php echo uilang("All") ?></a>
-				<?php foreach($categories as $row){ ?>
-				<a class="pill<?php if($product && $row["id"] == $product["catid"]) echo " current" ?>" href="<?php echo $baseurl ?>#filtercat=<?php echo rawurlencode(plain($row["category"])) ?>"><?php echo esc($row["category"]) ?></a>
-				<?php } ?>
-			</nav>
-			<?php
 			if(!$product){
 				?>
-				<div class="tile notfound">
+				<div class="notfound">
 					<h1><?php echo uilang("Nothing found") ?></h1>
-					<a class="cta" href="<?php echo $baseurl ?>"><?php echo uilang("Back to Shop") ?><span><?php echo $arrowicon ?></span></a>
+					<a class="button" href="<?php echo $baseurl ?>"><?php echo uilang("Back to Shop") ?><?php echo $arrowicon ?></a>
 				</div>
 				<?php
 			}else{
+				$category = showCatName($product["catid"]);
 				$photos = array(productimage($product));
 				foreach(explode(",", (string)$product["moreimages"]) as $photo){
 					if(trim($photo) != "")
 						$photos[] = trim($photo);
 				}
 				?>
-				<article class="product" data-product>
+				<nav class="breadcrumbs" aria-label="<?php echo uilang("Breadcrumbs") ?>">
+					<a href="<?php echo $baseurl ?>"><?php echo uilang("Home") ?></a>
+					<a href="<?php echo categoryurl($category) ?>"><?php echo esc($category) ?></a>
+					<span><?php echo esc($product["title"]) ?></span>
+				</nav>
+				<article class="product" data-product data-id="<?php echo esc($product["postid"]) ?>" data-url="<?php echo producturl($product) ?>">
 					<?php productfields($product) ?>
 					
-					<div class="gallerycolumn">
-						<div class="tile gallery">
-							<div class="ring" aria-hidden="true">
-								<svg viewBox="0 0 200 200"><circle class="ringglow" cx="100" cy="100" r="99" pathLength="100"/><circle class="ringline" cx="100" cy="100" r="99" pathLength="100"/></svg>
-							</div>
-							<button type="button" class="galleryphoto" id="openphoto" aria-haspopup="dialog" aria-label="<?php echo uilang("Enlarge photo") ?>">
-								<img data-photo id="mainphoto" src="<?php echo $baseurl . esc($photos[0]) ?>" alt="<?php echo esc($product["title"]) ?>">
-								<?php if($product["discountprice"] != 0){ ?><span class="sale"><?php echo uilang("Sale") ?></span><?php } ?>
-							</button>
-							<?php if(count($photos) > 1){ ?>
-							<div class="stops" aria-hidden="true"><span class="knob">01</span></div>
-							<div class="thumbs">
-								<?php foreach($photos as $n => $photo){ ?>
-								<button type="button" class="thumb" aria-label="<?php echo uilang("Photo") . " " . ($n + 1) ?>" aria-current="<?php echo $n == 0 ? "true" : "false" ?>"><img src="<?php echo $baseurl . esc($photo) ?>" alt=""></button>
-								<?php } ?>
-							</div>
+					<div class="gallery">
+						<button type="button" class="galleryphoto" id="openphoto" aria-haspopup="dialog" aria-label="<?php echo uilang("Enlarge photo") ?>">
+							<img data-photo id="mainphoto" src="<?php echo $baseurl . esc($photos[0]) ?>" alt="<?php echo esc($product["title"]) ?>">
+							<?php savelabel($product) ?>
+							<span class="enlarge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6"/></svg></span>
+						</button>
+						<?php if(count($photos) > 1){ ?>
+						<div class="thumbs">
+							<?php foreach($photos as $n => $photo){ ?>
+							<button type="button" class="thumb" aria-label="<?php echo uilang("Photo") . " " . ($n + 1) ?>" aria-current="<?php echo $n == 0 ? "true" : "false" ?>"><img src="<?php echo $baseurl . esc($photo) ?>" alt=""></button>
 							<?php } ?>
 						</div>
+						<?php } ?>
 					</div>
 					
 					<div class="productinfo">
-						<a class="tag" href="<?php echo $baseurl ?>#filtercat=<?php echo rawurlencode(plain(showCatName($product["catid"]))) ?>"><?php echo esc(showCatName($product["catid"])) ?></a>
+						<a class="vendor" href="<?php echo categoryurl($category) ?>"><?php echo esc($category) ?></a>
 						<h1><?php echo esc($product["title"]) ?></h1>
-						<div class="slideprice"><?php echo pricehtml($product) ?></div>
+						<div class="mainprice"><?php echo pricehtml($product) ?></div>
+						<?php speclist($product, 4) ?>
 						<div class="productoptions" hidden><?php echo esc($product["options"]) ?></div>
 						
 						<div class="buybar">
-							<div class="buybarprice" aria-hidden="true"><span class="price thiscurrentpricedisplay"><?php echo money(saleprice($product)) ?></span></div>
-							<?php buybuttons() ?>
-							<button type="button" class="viewcart" style="display: none;"><?php echo uilang("View cart") ?></button>
+							<button type="button" class="button addbutton"><?php echo uilang("Add to Cart") ?> <span aria-hidden="true">&ndash;</span> <span class="thiscurrentpricedisplay"><?php echo money(saleprice($product)) ?></span></button>
+							<?php stepper() ?>
+							<button type="button" class="button outline buynow"><?php echo uilang("Buy it now") ?></button>
+							<button type="button" class="button outline viewcart" style="display: none;"><?php echo uilang("View cart") ?></button>
 						</div>
+						<p class="buynote"><?php echo uilang("You complete your order with us on WhatsApp") ?></p>
 						
-						<div class="description"><?php echo $product["content"] ?></div>
+						<?php if(trim((string)$product["content"]) != ""){ ?>
+						<details class="descriptionbox" open>
+							<summary><?php echo uilang("Description") ?><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></summary>
+							<div class="description"><?php echo $product["content"] ?></div>
+						</details>
+						<?php } ?>
 						
 						<?php if($enablepublishdate){ ?>
 						<p class="posted"><?php echo uilang("Posted") ?> <?php echo date("d-m-Y", (int)($product["time"] / 1000)) ?></p>
@@ -391,66 +543,107 @@ $storesettings = array(
 			}
 		}
 		?>
+		
+			<ul class="services">
+				<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.4-4A8 8 0 1 1 8.5 19L4 20Z"/></svg><div><strong><?php echo uilang("Order on WhatsApp") ?></strong><p><?php echo uilang("Fill your cart and send it to us as a message") ?></p></div></li>
+				<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.500v9L12 21l-8-4.500v-9L12 3ZM4 7.500l8 4.5 8-4.500M12 12v9"/></svg><div><strong><?php echo uilang("Delivery or pick-up") ?></strong><p><?php echo uilang("Choose how you want to get your order in the cart") ?></p></div></li>
+				<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14v-2a7 7 0 0 1 14 0v2M5 13h2v5H5zM17 13h2v5h-2zM18 18c0 2-2 3-5 3"/></svg><div><strong><?php echo uilang("Talk to us") ?></strong><p><?php echo uilang("Ask about any product before you buy") ?></p></div></li>
+			</ul>
 		</main>
 		
-		<footer class="tile sitefooter">
-			<div>
-				<strong><?php echo esc($websitetitle) ?></strong>
-				<div class="about"><?php echo $about ?></div>
+		<footer class="sitefooter">
+			<div class="footcolumns">
+				<div>
+					<strong class="footbrand"><?php echo esc($websitetitle) ?></strong>
+					<div class="about"><?php echo $about ?></div>
+				</div>
+				<?php if(count($categories) > 0){ ?>
+				<nav aria-label="<?php echo uilang("Shop") ?>">
+					<h2><?php echo uilang("Shop") ?></h2>
+					<?php foreach(array_slice($categories, 0, 8) as $row){ ?>
+					<a href="<?php echo categoryurl($row["category"]) ?>"><?php echo esc($row["category"]) ?></a>
+					<?php } ?>
+					<a href="<?php echo $baseurl ?>#filtercat=all"><?php echo uilang("All products") ?></a>
+				</nav>
+				<?php } ?>
+				<div>
+					<h2><?php echo uilang("Contact") ?></h2>
+					<a href="<?php echo $whatsappurl ?>" target="_blank" rel="noopener">WhatsApp: +<?php echo esc(ltrim($adminwhatsapp, "+")) ?></a>
+				</div>
 			</div>
-			<span>© <?php echo date("Y"); ?> <?php echo esc($websitetitle) ?>. All rights reserved.</span>
+			<p class="copyright">© <?php echo date("Y"); ?> <?php echo esc($websitetitle) ?>. All rights reserved.</p>
 		</footer>
 		
-		<dialog id="cartui" aria-labelledby="carttitle">
+		<dialog id="menu" class="drawer" aria-label="<?php echo uilang("Menu") ?>">
+			<div class="drawerhead"><strong><?php echo esc($websitetitle) ?></strong><button type="button" class="roundbutton" data-close aria-label="<?php echo uilang("Close") ?>"><?php echo $closeicon ?></button></div>
+			<nav>
+				<a href="<?php echo $baseurl ?>#filtercat=all"><?php echo uilang("All products") ?></a>
+				<?php foreach($categories as $row){ ?>
+				<a href="<?php echo categoryurl($row["category"]) ?>"><?php echo esc($row["category"]) ?></a>
+				<?php } ?>
+				<a href="<?php echo $whatsappurl ?>" target="_blank" rel="noopener"><?php echo uilang("Chat on WhatsApp") ?></a>
+			</nav>
+		</dialog>
+		
+		<dialog id="cartui" class="drawer" aria-label="<?php echo uilang("Shopping Cart") ?>">
 			<div class="cartpanel">
-				<div class="carthead">
-					<h2 id="carttitle"><?php echo uilang("Shopping Cart") ?></h2>
+				<div class="drawerhead">
+					<div class="carttabs" role="tablist">
+						<button type="button" role="tab" id="carttab" aria-controls="cartview" aria-selected="true"><?php echo uilang("Cart") ?><sup id="carttabcount">0</sup></button>
+						<button type="button" role="tab" id="viewedtab" aria-controls="viewedview" aria-selected="false" tabindex="-1"><?php echo uilang("Recently viewed") ?></button>
+					</div>
 					<button type="button" class="roundbutton" data-close aria-label="<?php echo uilang("Close") ?>"><?php echo $closeicon ?></button>
 				</div>
 				
-				<div class="cartbody">
-					<div class="cartempty">
-						<p><?php echo uilang("Your cart is empty") ?></p>
-						<button type="button" class="cta" data-close><?php echo uilang("Back to Shop") ?><span><?php echo $arrowicon ?></span></button>
-					</div>
-					<div class="cartfilled">
-						<ul id="cartitems"></ul>
-						<button type="button" class="clearcart"><?php echo uilang("Clear Cart") ?></button>
-						
-						<form id="orderform" novalidate>
-							<h3><?php echo uilang("Contact Information") ?></h3>
-							<?php
-							$fields = array(
-								array("cdname", "Name", "text", "name"),
-								array("cdmobile", "Mobile", "tel", "tel"),
-								array("cdaddress", "Delivery Address", "text", "street-address"),
-							);
-							foreach($fields as $field){
+				<div class="cartview" id="cartview" role="tabpanel" aria-labelledby="carttab">
+					<div class="cartbody">
+						<div class="cartempty">
+							<p><?php echo uilang("Your cart is empty") ?></p>
+							<button type="button" class="button" data-close><?php echo uilang("Back to Shop") ?></button>
+						</div>
+						<div class="cartfilled">
+							<ul id="cartitems"></ul>
+							<button type="button" class="textbutton clearcart"><?php echo uilang("Clear Cart") ?></button>
+							
+							<form id="orderform" novalidate>
+								<h3><?php echo uilang("Contact Information") ?></h3>
+								<?php
+								$fields = array(
+									array("cdname", "Name", "text", "name"),
+									array("cdmobile", "Mobile", "tel", "tel"),
+									array("cdaddress", "Delivery Address", "text", "street-address"),
+								);
+								foreach($fields as $field){
+									?>
+									<div class="field">
+										<label for="<?php echo $field[0] ?>"><?php echo uilang($field[1]) ?></label>
+										<input id="<?php echo $field[0] ?>" type="<?php echo $field[2] ?>" autocomplete="<?php echo $field[3] ?>" required aria-describedby="<?php echo $field[0] ?>error">
+										<p class="fielderror" id="<?php echo $field[0] ?>error" hidden><?php echo uilang("Please fill this in") ?></p>
+									</div>
+									<?php
+								}
 								?>
 								<div class="field">
-									<label for="<?php echo $field[0] ?>"><?php echo uilang($field[1]) ?></label>
-									<input id="<?php echo $field[0] ?>" type="<?php echo $field[2] ?>" autocomplete="<?php echo $field[3] ?>" required aria-describedby="<?php echo $field[0] ?>error">
-									<p class="fielderror" id="<?php echo $field[0] ?>error" hidden><?php echo uilang("Please fill this in") ?></p>
+									<label for="cdmethod"><?php echo uilang("Delivery Method") ?></label>
+									<select id="cdmethod"><option>Take Away</option><option>Home Delivery</option><option>Dining</option></select>
 								</div>
-								<?php
-							}
-							?>
-							<div class="field">
-								<label for="cdmethod"><?php echo uilang("Delivery Method") ?></label>
-								<select id="cdmethod"><option>Take Away</option><option>Home Delivery</option><option>Dining</option></select>
-							</div>
-							<div class="field">
-								<label for="cartordernotes"><?php echo uilang("Order Notes") ?></label>
-								<textarea id="cartordernotes" rows="3"></textarea>
-							</div>
-						</form>
+								<div class="field">
+									<label for="cartordernotes"><?php echo uilang("Order Notes") ?></label>
+									<textarea id="cartordernotes" rows="3"></textarea>
+								</div>
+							</form>
+						</div>
+					</div>
+					
+					<div class="cartfoot">
+						<div class="carttotal"><span><?php echo uilang("Total") ?></span><strong class="price" id="carttotal" aria-live="polite"></strong></div>
+						<button type="submit" form="orderform" class="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.4-4A8 8 0 1 1 8.5 19L4 20Z"/></svg><?php echo uilang("Order on WhatsApp") ?></button>
 					</div>
 				</div>
 				
-				<div class="cartfoot">
-					<svg class="cartarc" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true"><path class="arcfill" d="M0 20Q50-16 100 20Z"/><path class="arcglow" d="M0 20Q50-16 100 20"/><path class="arcline" d="M0 20Q50-16 100 20"/></svg>
-					<div class="carttotal"><span><?php echo uilang("Total") ?></span><strong class="price" id="carttotal" aria-live="polite"></strong></div>
-					<button type="submit" form="orderform" class="cta"><?php echo uilang("Order on WhatsApp") ?><span><?php echo $arrowicon ?></span></button>
+				<div id="viewedview" role="tabpanel" aria-labelledby="viewedtab" hidden>
+					<p class="viewedempty"><?php echo uilang("Products you open will show up here") ?></p>
+					<ul id="vieweditems"></ul>
 				</div>
 			</div>
 		</dialog>
@@ -464,9 +657,6 @@ $storesettings = array(
 		
 		<script>var store = <?php echo json_encode($storesettings, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
 		<script src="<?php echo $baseurl ?>jquery.min.js"></script>
-		<?php if($ishome){ ?>
-		<script src="<?php echo $baseurl ?>slick/slick.min.js"></script>
-		<?php } ?>
 		<script src="<?php echo $baseurl ?>somefunctions.js"></script>
 		<script src="<?php echo $baseurl ?>assets/js/storefront.js?v=<?php echo filemtime(__DIR__ . "/assets/js/storefront.js") ?>"></script>
 	</body>

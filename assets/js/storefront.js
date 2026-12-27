@@ -1,9 +1,7 @@
-//Storefront behaviour: cart, ordering, search, filters, pages, hero slider and product photos.
+//Storefront behaviour: cart, ordering, search, filters, sorting, pages, product rows and photos.
 //Store settings come from the "store" object that index.php prints. tSep() is in somefunctions.js.
 
 var cartobject = []
-var currentcategory = ""
-var currentpage = 1
 var calmmotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
 function money(amount){
@@ -37,7 +35,8 @@ function cartchanged(){
 }
 
 function showcart(){
-	$("#cartcount").text(cartobject.length)
+	$("#cartcount").text(cartobject.length).toggle(cartobject.length > 0)
+	$("#carttabcount").text(cartobject.length)
 	syncproducts()
 	rendercart()
 }
@@ -79,6 +78,7 @@ function syncproducts(){
 		$(this).find(".addbutton").toggle(i < 0)
 		$(this).find(".stepper").css("display", i < 0 ? "none" : "flex")
 		$(this).find(".viewcart").toggle(i >= 0)
+		$(this).find(".buynow").toggle(i < 0)
 		if(i >= 0)
 			$(this).find(".stepcount").text(cartobject[i].quantity)
 	})
@@ -187,7 +187,7 @@ function rendercart(){
 				$("<div class='itemrow'>").append(
 					stepper,
 					$("<span class='price'>").text(money(item.price * item.quantity)),
-					$("<button type='button' class='removeitem'>").attr("aria-label", store.labels.remove + " " + item.title).html("<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13'/></svg>")
+					$("<button type='button' class='removeitem'>").attr("aria-label", store.labels.remove + " " + item.title).text(store.labels.remove)
 				)
 			)
 		)
@@ -204,20 +204,20 @@ $("#cartitems").on("click", "button", function(){
 	//The list was redrawn, so put the keyboard focus back in a sensible place
 	var next = cartobject.length == linesbefore ? $(".cartitem").eq(line).find("." + action) : $(".cartitem").eq(Math.min(line, cartobject.length - 1)).find(".removeitem")
 	if(next.length == 0)
-		next = $(".cartempty .cta")
+		next = $(".cartempty .button")
 	next.trigger("focus")
 })
 
 $(".clearcart").on("click", function(){
 	cartobject = []
 	cartchanged()
-	$(".cartempty .cta").trigger("focus")
+	$(".cartempty .button").trigger("focus")
 })
 
 /* ---------- Dialogs ---------- */
 
 function closedialog(dialog){
-	if(dialog.id != "cartui" || calmmotion){
+	if(!dialog.classList.contains("drawer") || calmmotion){
 		dialog.close()
 		return
 	}
@@ -228,8 +228,77 @@ function closedialog(dialog){
 	}, 190)
 }
 
-$("#cartbutton, .viewcart").on("click", function(){
+function opencart(){
+	showtab("cart")
 	document.getElementById("cartui").showModal()
+}
+
+$("#cartbutton, .viewcart").on("click", opencart)
+
+//Buy it now: one step to the order form
+$(".buynow").on("click", function(){
+	cartobject.push(readproduct($(this).closest("[data-product]")))
+	cartchanged()
+	opencart()
+})
+
+$("#menubutton").on("click", function(){
+	document.getElementById("menu").showModal()
+})
+
+$("#menu nav a").on("click", function(){
+	document.getElementById("menu").close()
+})
+
+/* ---------- Cart tabs and recently viewed products ---------- */
+
+var viewedkey = store.storagekey + "-viewed"
+
+function loadviewed(){
+	try{
+		var saved = JSON.parse(localStorage.getItem(viewedkey))
+		return Array.isArray(saved) ? saved : []
+	}catch(e){
+		return []
+	}
+}
+
+function showtab(name){
+	$("#carttab").attr({ "aria-selected" : name == "cart", tabindex : name == "cart" ? 0 : -1 })
+	$("#viewedtab").attr({ "aria-selected" : name == "viewed", tabindex : name == "viewed" ? 0 : -1 })
+	$("#cartview").prop("hidden", name != "cart")
+	$("#viewedview").prop("hidden", name != "viewed")
+	if(name != "viewed")
+		return
+	var items = loadviewed()
+	$(".viewedempty").toggle(items.length == 0)
+	var list = $("#vieweditems").empty()
+	items.forEach(function(item){
+		list.append($("<li>").append($("<a>").attr("href", store.baseurl + "?post=" + encodeURIComponent(item.id)).append(
+			$("<img alt=''>").attr("src", store.baseurl + item.image),
+			$("<span>").append($("<strong>").text(item.title), $("<span>").text(money(parseFloat(item.price) || 0)))
+		)))
+	})
+}
+
+$(".carttabs button").on("click", function(){
+	showtab(this.id == "viewedtab" ? "viewed" : "cart")
+}).on("keydown", function(event){
+	if(event.key == "ArrowRight" || event.key == "ArrowLeft"){
+		showtab(this.id == "viewedtab" ? "cart" : "viewed")
+		$(".carttabs [aria-selected=true]").trigger("focus")
+	}
+})
+
+//Remember the product on this page, newest first
+$(".product").each(function(){
+	var product = readproduct($(this))
+	var id = $(this).attr("data-id")
+	var items = loadviewed().filter(function(item){
+		return item && item.id != id
+	})
+	items.unshift({ id : id, title : $(this).find(".realproducttitle").text(), price : product.price, image : product.image })
+	localStorage.setItem(viewedkey, JSON.stringify(items.slice(0, 10)))
 })
 
 $("dialog").on("click", function(event){
@@ -295,50 +364,84 @@ $("#orderform").on("submit", function(event){
 	})
 })
 
-/* ---------- Search, categories and pages ---------- */
+/* ---------- Search, categories, filters, sorting and pages ---------- */
 
-function markcategory(category){
-	currentcategory = category
-	$("button.pill").each(function(){
-		var active = $(this).attr("data-category") == category
-		$(this).toggleClass("active", active).attr("aria-pressed", active)
-	})
+//What the product list is showing. "all" means the full list was opened from a link.
+var view = { category : "", all : false, keyword : "", min : "", max : "", sale : false, sort : "", page : 1 }
+
+function browsing(){
+	return view.category != "" || view.all || view.keyword != "" || view.page > 1
 }
 
-function marksearch(keyword){
-	$("#quicksearch").val(keyword)
-	$(".searchbox").toggleClass("hastext", keyword != "")
-}
-
-//Show one page of the products that match both the category and the search text
+//Show one page of the products that match the category, search text and filters
 function showproducts(){
-	var keyword = $("#quicksearch").val().trim().toLowerCase()
+	var keyword = view.keyword.toLowerCase()
 	var cards = $("#allproducts .filmblock")
 	var matches = cards.filter(function(){
 		var card = $(this)
 		var category = card.find(".categoryname").text()
+		var price = parseFloat(card.attr("data-price"))
 		var text = (category + " " + card.find(".realproducttitle").text() + " " + card.find(".searchtext").text()).toLowerCase()
-		return (currentcategory == "" || category == currentcategory) && text.indexOf(keyword) > -1
-	})
-	var pages = Math.max(1, Math.ceil(matches.length / store.pagesize))
-	currentpage = Math.min(Math.max(currentpage, 1), pages)
-	var first = (currentpage - 1) * store.pagesize
+		return (view.category == "" || category == view.category) && text.indexOf(keyword) > -1
+			&& (view.min == "" || price >= view.min) && (view.max == "" || price <= view.max)
+			&& (!view.sale || card.is("[data-sale]"))
+	}).get()
 	
+	matches.sort(function(a, b){
+		if(view.sort == "low")
+			return $(a).attr("data-price") - $(b).attr("data-price")
+		if(view.sort == "high")
+			return $(b).attr("data-price") - $(a).attr("data-price")
+		if(view.sort == "name")
+			return $(a).find(".realproducttitle").text().localeCompare($(b).find(".realproducttitle").text(), undefined, { numeric : true })
+		return $(a).data("order") - $(b).data("order")
+	})
+	$("#allproducts").append(matches)
+	
+	var pages = Math.max(1, Math.ceil(matches.length / store.pagesize))
+	view.page = Math.min(Math.max(view.page, 1), pages)
+	var first = (view.page - 1) * store.pagesize
 	cards.hide()
-	matches.slice(first, first + store.pagesize).show()
+	$(matches.slice(first, first + store.pagesize)).show()
 	if(cards.length > 0)
 		$("#noproducts").toggle(matches.length == 0)
 	
 	drawpager(pages)
 	$(".pagersummary").prop("hidden", pages < 2)
 		.text((first + 1) + "\u2013" + Math.min(first + store.pagesize, matches.length) + " " + store.labels.of + " " + matches.length)
+	$(".found").text(matches.length + " " + store.labels.products)
+	showheading()
+}
+
+//Title, breadcrumbs, menu and controls that belong to the current view
+function showheading(){
+	document.documentElement.classList.toggle("browsing", browsing())
+	var title = view.category != "" ? view.category : store.labels.allproducts
+	if(view.keyword != "")
+		title = store.labels.results + " \u201c" + view.keyword + "\u201d"
+	$("#collectiontitle").text(title)
+	$(".watermark").text(view.category != "" ? view.category : store.labels.allproducts)
+	$("#crumb").text(title == store.labels.allproducts ? "" : title)
+	$(".mainnav a").each(function(){
+		var current = view.category != "" && $(this).attr("data-category") == view.category
+		$(this).toggleClass("current", current).attr("aria-current", current ? "page" : null)
+	})
+	$("#filtercategory").val(view.category)
+	$("#sort").val(view.sort)
+	$("#saleonly").prop("checked", view.sale)
+	//Leave a price alone while it is being typed
+	$("#minprice:not(:focus)").val(view.min)
+	$("#maxprice:not(:focus)").val(view.max)
+	$("#quicksearch:not(:focus)").val(view.keyword)
+	var filters = (view.min != "") + (view.max != "") + view.sale
+	$("#filtercount").text(filters).prop("hidden", filters == 0)
 }
 
 //Page numbers to show: the first, the last and those around the current one. 0 stands for a gap.
 function pagenumbers(pages){
 	var numbers = []
 	for(var n = 1; n <= pages; n++){
-		if(pages <= 7 || n == 1 || n == pages || Math.abs(n - currentpage) <= 1)
+		if(pages <= 7 || n == 1 || n == pages || Math.abs(n - view.page) <= 1)
 			numbers.push(n)
 		else if(numbers[numbers.length - 1] != 0)
 			numbers.push(0)
@@ -360,33 +463,37 @@ function drawpager(pages){
 		return $("<a class='pagelink'>").attr({ href : pageaddress(page), "data-page" : page })
 	}
 	
-	pager.append(arrow(currentpage - 1, store.labels.previouspage, "m14 7-5 5 5 5"))
+	pager.append(arrow(view.page - 1, store.labels.previouspage, "m14 7-5 5 5 5"))
 	pagenumbers(pages).forEach(function(n){
 		if(n == 0)
 			pager.append($("<span class='pagegap' aria-hidden='true'>").text("\u2026"))
 		else
-			pager.append(pagelink(n).text(n).attr("aria-label", store.labels.page + " " + n).attr("aria-current", n == currentpage ? "page" : null))
+			pager.append(pagelink(n).text(n).attr("aria-label", store.labels.page + " " + n).attr("aria-current", n == view.page ? "page" : null))
 	})
-	pager.append(arrow(currentpage + 1, store.labels.nextpage, "m10 7 5 5-5 5"))
+	pager.append(arrow(view.page + 1, store.labels.nextpage, "m10 7 5 5-5 5"))
 }
 
-//The address remembers the search or category and the page, for example #filtercat=Laptops&page=2
+//The address remembers the view, for example #filtercat=Laptops&sort=low&page=2
 function pageaddress(page){
 	var parts = []
-	var keyword = $("#quicksearch").val().trim()
-	if(currentcategory != "")
-		parts.push("filtercat=" + encodeURIComponent(currentcategory))
-	if(keyword != "")
-		parts.push("search=" + encodeURIComponent(keyword))
-	if(page > 1)
-		parts.push("page=" + page)
+	function add(name, value){
+		if(value !== "")
+			parts.push(name + "=" + encodeURIComponent(value))
+	}
+	add("filtercat", view.category != "" ? view.category : view.all ? "all" : "")
+	add("search", view.keyword)
+	add("min", view.min)
+	add("max", view.max)
+	add("sale", view.sale ? "1" : "")
+	add("sort", view.sort)
+	add("page", page > 1 ? page : "")
 	return location.pathname + location.search + (parts.length > 0 ? "#" + parts.join("&") : "")
 }
 
 //Splits only at "&" followed by a known name, because older links can hold a category with a plain "&"
 function readaddress(){
-	var category = "", keyword = "", page = 1
-	location.hash.slice(1).split(/&(?=(?:filtercat|search|page)=)/).forEach(function(part){
+	view = { category : "", all : false, keyword : "", min : "", max : "", sale : false, sort : "", page : 1 }
+	location.hash.slice(1).split(/&(?=(?:filtercat|search|min|max|sale|sort|page)=)/).forEach(function(part){
 		var name = part.split("=")[0]
 		var value = part.slice(name.length + 1)
 		try{
@@ -394,18 +501,36 @@ function readaddress(){
 		}catch(e){
 			//Not encoded: use it as it is
 		}
-		if(name == "filtercat")
-			category = value == "all" ? "" : value
-		else if(name == "search")
-			keyword = value
+		if(name == "filtercat"){
+			view.all = value == "all"
+			view.category = value == "all" ? "" : value
+		}else if(name == "search")
+			view.keyword = value.trim()
+		else if(name == "min" || name == "max")
+			view[name] = isNaN(parseFloat(value)) ? "" : parseFloat(value)
+		else if(name == "sale")
+			view.sale = value == "1"
+		else if(name == "sort")
+			view.sort = ["low", "high", "name"].indexOf(value) > -1 ? value : ""
 		else if(name == "page")
-			page = parseInt(value) || 1
+			view.page = parseInt(value) || 1
 	})
-	markcategory(category)
-	marksearch(keyword)
-	currentpage = page
 	showproducts()
 }
+
+//After a filter changes: back to page 1, and update the address
+function viewchanged(newentry){
+	view.page = 1
+	showproducts()
+	history[newentry ? "pushState" : "replaceState"](null, "", pageaddress(1))
+}
+
+$("#searchbutton, .searchclose").on("click", function(){
+	var open = this.id == "searchbutton" && $("#searchform").prop("hidden")
+	$("#searchform").prop("hidden", !open)
+	$("#searchbutton").attr("aria-expanded", open)
+	$(open ? "#quicksearch" : "#searchbutton").trigger("focus")
+})
 
 $("#searchform").on("submit", function(event){
 	event.preventDefault()
@@ -415,80 +540,105 @@ $("#searchform").on("submit", function(event){
 })
 
 if(store.ishome){
+	$("#allproducts .filmblock").each(function(n){
+		$(this).data("order", n)
+	})
+	
 	$("#quicksearch").on("input", function(){
-		marksearch($(this).val())
-		currentpage = 1
-		showproducts()
-		history.replaceState(null, "", pageaddress(1))
+		view.keyword = $(this).val().trim()
+		viewchanged(false)
+		scrollTo(0, 0)
 	})
-	$(".searchclear").on("click", function(){
-		$("#quicksearch").val("").trigger("input").trigger("focus")
+	
+	$("#filterbutton").on("click", function(){
+		var open = $("#filters").prop("hidden")
+		$("#filters").prop("hidden", !open)
+		$(this).attr("aria-expanded", open)
 	})
-	$("button.pill").on("click", function(){
-		markcategory($(this).attr("data-category"))
-		currentpage = 1
-		showproducts()
-		history.pushState(null, "", pageaddress(1))
+	$("#filters").on("submit", function(event){
+		event.preventDefault()
 	})
+	$("#filtercategory").on("change", function(){
+		view.all = view.all || view.category != ""
+		view.category = $(this).val()
+		viewchanged(true)
+	})
+	$("#minprice, #maxprice").on("input", function(){
+		var price = parseFloat($(this).val())
+		view[this.id == "minprice" ? "min" : "max"] = isNaN(price) ? "" : price
+		viewchanged(false)
+	})
+	$("#saleonly").on("change", function(){
+		view.sale = this.checked
+		viewchanged(false)
+	})
+	$("#clearfilters").on("click", function(){
+		view.min = view.max = ""
+		view.sale = false
+		viewchanged(false)
+	})
+	$("#sort").on("change", function(){
+		view.sort = $(this).val()
+		viewchanged(false)
+	})
+	
 	$(".pager").on("click", "a", function(event){
 		//Leave "open in new tab" to the browser
 		if(event.ctrlKey || event.metaKey || event.shiftKey)
 			return
 		event.preventDefault()
-		currentpage = parseInt($(this).attr("data-page"))
-		history.pushState(null, "", pageaddress(currentpage))
+		view.page = parseInt($(this).attr("data-page"))
+		history.pushState(null, "", pageaddress(view.page))
 		showproducts()
 		$("#allproducts")[0].focus({ preventScroll : true })
-		$(".categories")[0].scrollIntoView({ behavior : calmmotion ? "auto" : "smooth" })
+		$("#collection")[0].scrollIntoView({ behavior : calmmotion ? "auto" : "smooth" })
+	})
+	
+	//Category links only change the part after "#", so the page stays open and starts again from the top
+	$(document).on("click", "a[href*='#filtercat=']", function(event){
+		if(event.ctrlKey || event.metaKey || event.shiftKey)
+			return
+		$(".morenav").prop("open", false)
+		setTimeout(function(){
+			scrollTo(0, 0)
+		}, 0)
 	})
 	$(window).on("popstate", readaddress)
 	readaddress()
 }
 
-/* ---------- Hero slider ---------- */
+/* ---------- Rows that scroll sideways ---------- */
 
-if($("#firstthree").length > 0){
-	//The knob slides along the ring to the photo that is showing
-	$("#firstthree").on("beforeChange", function(event, slick, from, to){
-		$(".stops").attr("data-at", to).find(".stop").each(function(n){
-			$(this).attr("aria-current", n == to)
-		})
-		$(".knob").text("0" + (to + 1))
-	}).slick({
-		autoplaySpeed: 6000,
-		autoplay: !calmmotion,
-		infinite: true,
-		fade: true,
-		arrows: false,
+$(".productrow, .hero").each(function(){
+	var row = $(this)
+	var track = row.find(".track")[0]
+	function showarrows(){
+		var end = track.scrollWidth - track.clientWidth
+		row.find(".arrows").toggle(end > 2)
+		row.find("[data-scroll='-1']").prop("disabled", track.scrollLeft < 2)
+		row.find("[data-scroll='1']").prop("disabled", track.scrollLeft > end - 2)
+	}
+	row.find("[data-scroll]").on("click", function(){
+		track.scrollBy({ left : $(this).attr("data-scroll") * track.clientWidth, behavior : calmmotion ? "auto" : "smooth" })
 	})
-	$(".stop").on("click", function(){
-		$("#firstthree").slick("slickGoTo", $(this).index())
-	})
-	$(".stops").on("mouseenter focusin", function(){
-		$("#firstthree").slick("slickPause")
-	})
-}
+	track.addEventListener("scroll", showarrows, { passive : true })
+	new ResizeObserver(showarrows).observe(track)
+	showarrows()
+})
 
 /* ---------- Product photos ---------- */
 
-//The knob moves from the top of the ring's left side (first photo) to the bottom (last photo)
 function showphoto(n){
 	var thumbs = $(".thumb")
 	thumbs.each(function(i){
 		$(this).attr("aria-current", i == n)
 	})
 	$("#mainphoto").attr("src", thumbs.eq(n).find("img").attr("src"))
-	var reach = Math.min(38, 13 * (thumbs.length - 1))
-	var angle = thumbs.length > 1 ? reach - 2 * reach * n / (thumbs.length - 1) : 0
-	$(".gallery .knob").text((n < 9 ? "0" : "") + (n + 1)).css("--at", angle + "deg")
 }
 
-if($(".thumb").length > 0){
-	showphoto(0)
-	$(".thumb").on("click", function(){
-		showphoto($(this).index())
-	})
-}
+$(".thumb").on("click", function(){
+	showphoto($(this).index())
+})
 
 $("#openphoto").on("click", function(){
 	$("#photoviewer img").attr("src", $("#mainphoto").attr("src"))
