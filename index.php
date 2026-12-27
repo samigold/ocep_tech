@@ -346,8 +346,8 @@ $storesettings = array(
 						</a>
 						<?php } ?>
 					</div>
+					<button type="button" class="pausebutton" aria-label="<?php echo uilang("Pause slider") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pauseicon" d="M9 6v12M15 6v12"/><path class="playicon" d="m9 6 9 6-9 6V6Z"/></svg></button>
 					<div class="arrows">
-						<button type="button" class="pausebutton" aria-label="<?php echo uilang("Pause slider") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pauseicon" d="M9 6v12M15 6v12"/><path class="playicon" d="m9 6 9 6-9 6V6Z"/></svg></button>
 						<button type="button" data-scroll="-1" aria-label="<?php echo uilang("Previous") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5"/></svg></button>
 						<button type="button" data-scroll="1" aria-label="<?php echo uilang("Next") ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 7 5 5-5 5"/></svg></button>
 					</div>

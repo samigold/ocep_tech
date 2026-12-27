@@ -621,6 +621,7 @@ $(".productrow, .hero").each(function(){
 	function showarrows(){
 		var end = track.scrollWidth - track.clientWidth
 		row.find(".arrows").toggle(end > 2)
+		row.find(".pausebutton").toggle(end > 2 && !calmmotion)
 		row.find("[data-scroll='-1']").prop("disabled", track.scrollLeft < 2)
 		row.find("[data-scroll='1']").prop("disabled", track.scrollLeft > end - 2)
 	}
@@ -661,7 +662,7 @@ $(".productrow, .hero").each(function(){
 })
 
 //The pause button stops every slider and row on the page
-$(".pausebutton").toggle(!calmmotion).on("click", function(){
+$(".pausebutton").on("click", function(){
 	autoslide = !autoslide
 	$(this).toggleClass("paused", !autoslide).attr("aria-label", autoslide ? store.labels.pause : store.labels.play)
 })
